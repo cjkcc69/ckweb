@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>로그인 | CK Application</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="login">
+  <header id="site-header"></header>
+  <main>
+    <div class="container">
+      <div class="auth-box">
+        <h1>로그인</h1>
+        <p class="sub">CK 코스메틱 몰 회원 로그인</p>
+        <div id="setup"></div>
+        <p class="form-msg ok" id="info"></p>
+
+        <form class="form" id="login-form">
+          <label>이메일<input type="email" name="email" required autocomplete="email" /></label>
+          <label>비밀번호<input type="password" name="password" required autocomplete="current-password" /></label>
+          <button class="btn btn-primary" type="submit" style="width:100%">로그인</button>
+          <p class="form-msg" id="msg"></p>
+        </form>
+        <div class="auth-links">
+          <a href="reset-password.html">비밀번호 찾기</a>
+          <a href="#" id="signup-link"><b>회원가입</b></a>
+        </div>
+
+        <div class="divider">간편 로그인</div>
+        <div id="social"></div>
+        <p class="muted" style="font-size:.8rem;margin-top:12px">간편 로그인으로 처음 가입하는 경우 <a href="terms.html"><u>이용약관</u></a>과 <a href="privacy.html"><u>개인정보처리방침</u></a>에 동의한 것으로 봅니다.</p>
+
+        <div class="divider">비회원</div>
+        <div class="btns">
+          <a class="btn btn-ghost" style="flex:1" href="checkout.html">비회원 주문</a>
+          <a class="btn btn-ghost" style="flex:1" href="order-lookup.html">비회원 주문조회</a>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const social = document.getElementById("social");
+    social.innerHTML = CKAuth.socialButtons("로그인");
+    CKAuth.bindSocial(social, msg);
+    document.getElementById("signup-link").href = "signup.html?next=" + encodeURIComponent(CKAuth.next);
+    if (!CK.configured) document.getElementById("setup").innerHTML = CK.setupNotice("회원 로그인");
+    if (new URLSearchParams(location.search).get("confirmed")) {
+      document.getElementById("info").textContent = "이메일 인증이 완료되었습니다. 로그인해 주세요.";
+    }
+
+    CK.getUser().then((u) => { if (u) location.replace(CKAuth.next); });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      msg.className = "form-msg";
+      msg.textContent = "로그인 중…";
+      try {
+        if (!CK.sb) throw new Error("로그인 서버(Supabase)가 아직 설정되지 않았습니다.");
+        const { error } = await CK.sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+        if (error) throw error;
+        location.replace(CKAuth.next);
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = CKAuth.ko(err);
+      }
+    });
+  </script>
+</body>
+</html>

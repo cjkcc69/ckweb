@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>비회원 주문조회 | CK 코스메틱 몰</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="lookup">
+  <header id="site-header"></header>
+  <main>
+    <div class="container">
+      <div class="auth-box">
+        <h1>비회원 주문조회</h1>
+        <p class="sub">주문할 때 받은 주문번호와 주문자 휴대폰 번호를 입력해 주세요.</p>
+        <div id="setup"></div>
+        <form class="form" id="lookup-form">
+          <label>주문번호<input name="orderNo" required placeholder="예: CK20261218-ABCDE" /></label>
+          <label>주문자 휴대폰 번호<input name="phone" required inputmode="numeric" placeholder="010-0000-0000" /></label>
+          <button class="btn btn-primary" type="submit" style="width:100%">조회하기</button>
+          <p class="form-msg" id="msg"></p>
+        </form>
+        <div id="result" style="margin-top:20px"></div>
+        <div class="auth-links"><span>회원이신가요?</span><a href="login.html?next=mypage.html"><b>로그인하고 주문 내역 보기</b></a></div>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    if (!CK.configured) document.getElementById("setup").innerHTML = CK.setupNotice("주문조회");
+    document.getElementById("lookup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target, msg = document.getElementById("msg"), out = document.getElementById("result");
+      msg.className = "form-msg"; msg.textContent = "조회 중…"; out.innerHTML = "";
+      try {
+        const { order } = await CK.fn("lookup-order", { orderNo: f.orderNo.value, phone: f.phone.value });
+        msg.textContent = "";
+        out.innerHTML = CK.orderHtml(order) +
+          `<p class="muted" style="font-size:.85rem">받는 분: ${CK.esc(order.receiverName)} · ${CK.esc(order.address)}</p>
+           <p class="muted" style="font-size:.85rem;margin-top:6px">취소·교환·반품은 <a href="contact.html"><u>문의하기</u></a> 또는 ${CK.esc(SITE.business.phone)} 로 연락해 주세요.</p>`;
+      } catch (err) {
+        msg.className = "form-msg err"; msg.textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>

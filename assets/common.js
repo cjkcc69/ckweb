@@ -1,5 +1,5 @@
 /* =========================================================
-   공통 기능: 상단 메뉴, 하단 정보, 장바구니, 폼 전송
+   공통 기능: 상단 메뉴, 하단 정보, 로그인 상태, 상품 불러오기, 장바구니, 서버 함수 호출
    메뉴를 바꾸려면 아래 MENU 배열만 수정하세요.
    ========================================================= */
 (function () {
@@ -11,6 +11,7 @@
     { key: "shop",     label: "코스메틱 몰", href: "shop.html", cls: "mall" },
     { key: "contact",  label: "문의",       href: "contact.html" },
   ];
+  const SHOP_PAGES = ["shop", "product", "cart", "checkout", "payment", "lookup"];
 
   const S = window.SITE || {};
   const page = document.body.dataset.page || "";
@@ -18,8 +19,63 @@
   /* ---------- 유틸 ---------- */
   const won = (n) => (Number(n) || 0).toLocaleString("ko-KR") + "원";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const digits = (s) => String(s ?? "").replace(/\D/g, "");
+  const phoneFmt = (s) => digits(s).replace(/^(\d{2,3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
   const priceOf = (p) => (p.salePrice != null ? p.salePrice : p.price);
   const findProduct = (id) => (window.PRODUCTS || []).find((p) => p.id === id);
+  const STATUS = {
+    pending: "결제 대기", paid: "결제 완료", waiting_deposit: "입금 대기", failed: "결제 실패",
+    cancelled: "주문 취소", shipped: "배송 중", delivered: "배송 완료",
+  };
+  const dateFmt = (s) => (s ? new Date(s).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }) : "");
+
+  /* ---------- Supabase ---------- */
+  const configured = !!(S.supabaseUrl && S.supabaseAnonKey && window.supabase);
+  const sb = configured ? window.supabase.createClient(S.supabaseUrl, S.supabaseAnonKey) : null;
+
+  async function getUser() {
+    if (!sb) return null;
+    const { data } = await sb.auth.getSession();
+    return data?.session?.user ?? null;
+  }
+
+  // 서버 함수(Edge Function) 호출
+  async function fn(name, body) {
+    if (!sb) throw new Error("쇼핑몰 서버(Supabase)가 아직 설정되지 않았습니다.");
+    const { data } = await sb.auth.getSession();
+    const token = data?.session?.access_token || S.supabaseAnonKey;
+    const res = await fetch(`${S.supabaseUrl}/functions/v1/${name}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: S.supabaseAnonKey, Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body || {}),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out.error) throw new Error(out.error || "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    return out;
+  }
+
+  /* ---------- 상품 (Supabase products 테이블 → 없으면 products.js 예시) ---------- */
+  let productsLoaded = null;
+  function loadProducts() {
+    if (productsLoaded) return productsLoaded;
+    productsLoaded = (async () => {
+      if (sb) {
+        const { data, error } = await sb.from("products").select("*").order("sort_order").order("name");
+        if (!error && data) {
+          window.PRODUCTS = data.map((p) => ({
+            id: p.id, name: p.name, category: p.category, volume: p.volume, price: p.price,
+            salePrice: p.sale_price, badge: p.badge, image: p.image, summary: p.summary,
+            description: p.description || [], points: p.points || [], usage: p.usage,
+            ingredients: p.ingredients, stock: p.stock,
+          }));
+        } else {
+          console.warn("상품을 DB에서 불러오지 못해 예시 상품을 표시합니다.", error);
+        }
+      }
+      return window.PRODUCTS || [];
+    })();
+    return productsLoaded;
+  }
 
   /* ---------- 장바구니 (브라우저에 저장) ---------- */
   const CART_KEY = "ck_cart_v1";
@@ -46,11 +102,9 @@
     saveCart(items);
   }
   function setQty(id, qty) {
-    let items = getCart();
     const p = findProduct(id);
     const max = p ? (p.stock ?? 99) : 99;
-    items = items.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(qty, max)) } : i));
-    saveCart(items);
+    saveCart(getCart().map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(qty, max)) } : i)));
   }
   function removeFromCart(id) { saveCart(getCart().filter((i) => i.id !== id)); }
   function clearCart() { saveCart([]); }
@@ -67,7 +121,7 @@
     document.querySelectorAll(".cart-count").forEach((el) => (el.textContent = n));
   }
 
-  /* ---------- 폼 전송 (Web3Forms) ---------- */
+  /* ---------- 메일 전송 (Web3Forms: 문의, 새 주문 알림) ---------- */
   async function sendForm(subject, fields) {
     if (!S.web3formsKey) {
       throw new Error("메일 전송 키가 설정되지 않았습니다. assets/config.js 의 web3formsKey 를 입력해 주세요.");
@@ -91,9 +145,10 @@
       <div class="container nav">
         <a href="index.html" class="logo">CK <span>Application</span></a>
         <nav class="menu" id="menu">
-          ${MENU.map((m) => `<a href="${m.href}" class="${[m.cls || "", m.key === page || (m.key === "shop" && ["product", "cart"].includes(page)) ? "active" : ""].join(" ").trim()}">${m.label}</a>`).join("")}
+          ${MENU.map((m) => `<a href="${m.href}" class="${[m.cls || "", m.key === page || (m.key === "shop" && SHOP_PAGES.includes(page)) ? "active" : ""].join(" ").trim()}">${m.label}</a>`).join("")}
         </nav>
         <div class="nav-right">
+          <a href="login.html" class="auth-link" id="auth-link">로그인</a>
           <a href="cart.html" class="cart-link" aria-label="장바구니">🛒 <span class="cart-count">0</span></a>
           <button class="menu-btn" aria-label="메뉴 열기" id="menu-btn">☰</button>
         </div>
@@ -101,6 +156,13 @@
     document.getElementById("menu-btn").addEventListener("click", () => {
       document.getElementById("menu").classList.toggle("open");
     });
+  }
+  async function updateAuthLink() {
+    const a = document.getElementById("auth-link");
+    if (!a) return;
+    const user = await getUser();
+    if (user) { a.textContent = "마이페이지"; a.href = "mypage.html"; }
+    else { a.textContent = "로그인"; a.href = "login.html"; }
   }
 
   /* ---------- 푸터 ---------- */
@@ -116,6 +178,7 @@
           <div class="f-links">
             <a href="terms.html">이용약관</a>
             <a href="privacy.html"><b>개인정보처리방침</b></a>
+            <a href="order-lookup.html">비회원 주문조회</a>
             <a href="contact.html">고객문의</a>
           </div>
         </div>
@@ -130,9 +193,44 @@
       </div>`;
   }
 
-  window.CK = { won, esc, priceOf, findProduct, getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount, sendForm };
+  /* ---------- 주문 내역 표 (마이페이지, 주문조회, 결제완료에서 사용) ---------- */
+  function orderHtml(o) {
+    return `
+      <div class="order-card">
+        <div class="order-head">
+          <div><strong>${esc(o.orderNo)}</strong> <span class="muted" style="font-size:.85rem">${esc(dateFmt(o.paidAt || o.createdAt))}</span></div>
+          <span class="status s-${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
+        </div>
+        <ul class="order-items">
+          ${(o.items || []).map((it) => `<li><span>${esc(it.name)} ${esc(it.volume || "")} × ${it.qty}</span><span>${won(it.price * it.qty)}</span></li>`).join("")}
+        </ul>
+        <div class="order-foot">
+          <span class="muted">배송비 ${o.shippingFee ? won(o.shippingFee) : "무료"}${o.paymentMethod ? ` · ${esc(o.paymentMethod)}` : ""}${o.trackingNo ? ` · 송장 ${esc(o.trackingNo)}` : ""}</span>
+          <strong>${won(o.total)}</strong>
+        </div>
+        ${o.receiptUrl ? `<a class="muted" style="font-size:.85rem" href="${esc(o.receiptUrl)}" target="_blank" rel="noopener"><u>영수증 보기</u></a>` : ""}
+      </div>`;
+  }
+  const fromRow = (r) => ({
+    orderNo: r.order_no, status: r.status, items: r.items, subtotal: r.subtotal, shippingFee: r.shipping_fee,
+    total: r.total, paymentMethod: r.payment_method, receiptUrl: r.receipt_url, paidAt: r.paid_at,
+    createdAt: r.created_at, trackingNo: r.tracking_no,
+  });
+
+  function setupNotice(what) {
+    return `<div class="notice" style="margin:32px 0">⚠ ${esc(what)} 기능은 아직 준비 중입니다. (사이트 관리자: SHOP-SETUP.md 의 설정을 완료해 주세요)</div>`;
+  }
+
+  window.CK = {
+    won, esc, digits, phoneFmt, priceOf, findProduct, STATUS, dateFmt,
+    sb, configured, getUser, fn, loadProducts,
+    getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount,
+    sendForm, orderHtml, fromRow, setupNotice, updateAuthLink,
+  };
 
   renderHeader();
   renderFooter();
   updateCartCount();
+  updateAuthLink();
+  if (sb) sb.auth.onAuthStateChange(() => updateAuthLink());
 })();

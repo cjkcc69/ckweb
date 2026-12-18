@@ -27,6 +27,7 @@
 
   <footer id="site-footer"></footer>
   <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
   <script src="assets/common.js"></script>
   <script src="assets/shop.js"></script>
@@ -34,7 +35,7 @@
     document.getElementById("ship-policy").textContent =
       `${CK.won(SITE.freeShippingOver)} 이상 구매 시 무료배송 (기본 배송비 ${CK.won(SITE.shippingFee)})`;
 
-    const cats = ["전체", ...new Set(PRODUCTS.map((p) => p.category))];
+    let cats = ["전체"];
     const filters = document.getElementById("filters");
     const list = document.getElementById("product-list");
     let current = new URLSearchParams(location.search).get("cat") || "전체";
@@ -44,13 +45,17 @@
         `<button class="chip ${c === current ? "active" : ""}" data-cat="${CK.esc(c)}">${CK.esc(c)}</button>`).join("");
       renderProductGrid(list, current === "전체" ? PRODUCTS : PRODUCTS.filter((p) => p.category === current));
     }
+    list.innerHTML = '<p class="empty" style="grid-column:1/-1">상품을 불러오는 중…</p>';
     filters.addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
       if (!b) return;
       current = b.dataset.cat;
       draw();
     });
-    draw();
+    CK.loadProducts().then((all) => {
+      cats = ["전체", ...new Set(all.map((p) => p.category))];
+      draw();
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>마이페이지 | CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="mypage">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head" style="padding:48px 0 8px"><div class="container"><h1>마이페이지</h1><p id="hello"></p></div></div>
+    <div class="container" id="root"><p class="empty">불러오는 중…</p></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const { esc } = CK;
+    const root = document.getElementById("root");
+    const PROVIDER = { email: "이메일", kakao: "카카오", naver: "네이버", google: "구글" };
+
+    (async () => {
+      if (!CK.configured) { root.innerHTML = CK.setupNotice("회원"); return; }
+      // 소셜 로그인 직후에는 세션이 URL 에서 복원될 때까지 잠깐 기다림
+      let user = await CK.getUser();
+      if (!user && /access_token|code=/.test(location.href)) {
+        await new Promise((r) => setTimeout(r, 800));
+        user = await CK.getUser();
+      }
+      if (!user) { location.replace("login.html?next=mypage.html"); return; }
+      if (location.hash || location.search) history.replaceState(null, "", "mypage.html");
+
+      const [{ data: profile }, { data: orders, error: oErr }] = await Promise.all([
+        CK.sb.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        CK.sb.from("orders").select("*").neq("status", "pending").order("created_at", { ascending: false }).limit(50),
+      ]);
+      const p = profile || {};
+      const provider = PROVIDER[user.app_metadata?.provider] || user.app_metadata?.provider || "";
+      document.getElementById("hello").textContent = `${p.name || user.email} 님, 반갑습니다.`;
+
+      root.innerHTML = `
+        <div class="mypage">
+          <div class="panel">
+            <h2>내 정보</h2>
+            <p class="muted" style="font-size:.9rem;margin-bottom:14px">${esc(user.email)} ${provider ? `<span class="badge" style="margin-left:4px">${esc(provider)} 로그인</span>` : ""}</p>
+            <form class="form" id="profile-form">
+              <label>이름<input name="name" value="${esc(p.name || "")}" /></label>
+              <label>휴대폰 번호<input name="phone" inputmode="numeric" value="${esc(CK.phoneFmt(p.phone || ""))}" /></label>
+              <label>우편번호<input name="zipcode" value="${esc(p.zipcode || "")}" /></label>
+              <label>기본 배송지<input name="address" value="${esc(p.address || "")}" placeholder="도로명 주소와 상세 주소" /></label>
+              <label class="check"><input type="checkbox" name="marketing" ${p.marketing_agree ? "checked" : ""} /> 마케팅 정보 수신 동의 (선택)</label>
+              <button class="btn btn-primary" type="submit">저장</button>
+              <p class="form-msg" id="pmsg"></p>
+            </form>
+            <div class="btns" style="margin-top:18px">
+              ${user.app_metadata?.provider === "email" ? `<a class="btn btn-ghost btn-sm" href="reset-password.html">비밀번호 변경</a>` : ""}
+              <button class="btn btn-ghost btn-sm" id="logout">로그아웃</button>
+            </div>
+            <p style="margin-top:22px;font-size:.82rem"><a href="#" id="withdraw" class="muted"><u>회원 탈퇴</u></a></p>
+          </div>
+
+          <div>
+            <h2 style="font-size:1.15rem;margin-bottom:14px">주문 내역</h2>
+            ${oErr ? `<p class="form-msg err">주문 내역을 불러오지 못했습니다.</p>` :
+              orders && orders.length ? orders.map((o) => CK.orderHtml(CK.fromRow(o))).join("") :
+              `<div class="panel empty" style="padding:40px"><p>아직 주문 내역이 없습니다.</p><p style="margin-top:12px"><a class="btn btn-accent btn-sm" href="shop.html">코스메틱 몰 둘러보기</a></p></div>`}
+          </div>
+        </div>`;
+
+      document.getElementById("profile-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target, m = document.getElementById("pmsg");
+        const { error } = await CK.sb.from("profiles").upsert({
+          id: user.id, name: f.name.value.trim(), phone: CK.digits(f.phone.value),
+          zipcode: f.zipcode.value.trim(), address: f.address.value.trim(),
+          marketing_agree: f.marketing.checked, updated_at: new Date().toISOString(),
+        });
+        m.className = error ? "form-msg err" : "form-msg ok";
+        m.textContent = error ? "저장하지 못했습니다." : "저장되었습니다.";
+      });
+      document.getElementById("logout").addEventListener("click", async () => {
+        await CK.sb.auth.signOut();
+        location.replace("index.html");
+      });
+      document.getElementById("withdraw").addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (!confirm("정말 탈퇴하시겠습니까?\n회원 정보와 배송지가 삭제되며 되돌릴 수 없습니다.\n(주문 기록은 전자상거래법에 따라 5년간 보관됩니다)")) return;
+        try {
+          await CK.fn("delete-account");
+          await CK.sb.auth.signOut();
+          alert("탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.");
+          location.replace("index.html");
+        } catch (err) { alert(err.message); }
+      });
+    })();
+  </script>
+</body>
+</html>

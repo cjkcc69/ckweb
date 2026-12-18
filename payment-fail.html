@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>결제 실패 | CK 코스메틱 몰</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="payment">
+  <header id="site-header"></header>
+  <main>
+    <div class="container"><div class="done-box" id="root"></div></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const canceled = q.get("code") === "PAY_PROCESS_CANCELED" || q.get("code") === "USER_CANCEL";
+    document.getElementById("root").innerHTML = `
+      <h2>${canceled ? "결제를 취소했습니다" : "결제에 실패했습니다"}</h2>
+      <p class="muted" style="margin:12px 0">${CK.esc(q.get("message") || "결제가 완료되지 않았습니다.")}</p>
+      <p class="muted" style="font-size:.85rem">장바구니는 그대로 남아 있습니다. 다른 결제 수단으로 다시 시도해 주세요.</p>
+      <div class="btns" style="margin-top:20px">
+        <a class="btn btn-accent" href="checkout.html">다시 결제하기</a>
+        <a class="btn btn-ghost" href="cart.html">장바구니</a>
+      </div>`;
+  </script>
+</body>
+</html>

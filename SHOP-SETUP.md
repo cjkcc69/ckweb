@@ -1,0 +1,142 @@
+# CK 코스메틱 몰 설정 가이드 (회원가입 · 로그인 · 카드/간편결제)
+
+사이트 코드는 모두 준비되어 있습니다. 아래 순서대로 **외부 서비스 계정을 만들고 키를 넣기만** 하면 동작합니다.
+설정 전에는 상품 목록·장바구니는 보이고, 로그인·결제 화면에는 "준비 중" 안내가 나옵니다.
+
+```
+[방문자 브라우저] ──▶ ckapplication.com (Render, 정적 사이트)
+        │                     │
+        │                     ├─ 로그인/회원정보/주문조회 ──▶ Supabase (DB + 인증 + 서버 함수)
+        │                     └─ 결제창 ──────────────────▶ 토스페이먼츠 (카드·네이버페이·카카오페이·삼성페이)
+        └─ 결제 승인 확인: Supabase 서버 함수(confirm-payment) ──▶ 토스페이먼츠 승인 API
+```
+
+> ⚠ **절대 공개하면 안 되는 키**: Supabase `service_role` 키, 토스페이먼츠 **시크릿 키**, 네이버 **Client Secret**.
+> 이 키들은 `assets/config.js`나 GitHub에 넣지 말고 **Supabase → Edge Functions → Secrets** 에만 넣으세요.
+
+---
+
+## 1단계. Supabase 프로젝트 만들기 (무료)
+
+1. https://supabase.com 가입 → **New project**
+   - Name: `ckweb` / Region: **Northeast Asia (Seoul)** 권장 / DB 비밀번호는 따로 보관
+2. **Project Settings → API** (또는 API Keys)에서 두 값을 복사해 `assets/config.js`에 넣기
+   - `Project URL` → `supabaseUrl`
+   - `anon public` (또는 `publishable`) 키 → `supabaseAnonKey`
+3. **SQL Editor → New query** 에 `supabase/schema.sql` 내용을 전부 붙여 넣고 **Run**
+   - 상품·회원·주문 테이블과 보안 규칙(RLS), 예시 상품 6개가 만들어집니다.
+4. **Authentication → URL Configuration**
+   - Site URL: `https://ckapplication.com`
+   - Redirect URLs 에 추가: `https://ckapplication.com/**`, `https://www.ckapplication.com/**`
+5. **Authentication → Sign In / Providers → Email**: 켜져 있는지 확인 (Confirm email 켜 두기 권장)
+6. (권장) **Authentication → Emails → SMTP Settings**: Supabase 기본 메일은 시간당 발송 수가 아주 적습니다.
+   실제 운영 전에는 Resend·네이버웍스 등 SMTP를 연결하고, 메일 템플릿 문구를 한국어로 바꿔 두세요.
+
+## 2단계. 서버 함수(Edge Functions) 5개 올리기
+
+`supabase/functions/` 폴더의 함수 5개를 올립니다. 이름이 **정확히 같아야** 합니다.
+
+| 함수 이름 | 하는 일 |
+|---|---|
+| `create-order` | 주문 생성 (DB 가격으로 금액 재계산 → 금액 조작 방지) |
+| `confirm-payment` | 토스페이먼츠 결제 승인, 결제 완료 처리, 재고 차감 |
+| `lookup-order` | 비회원 주문 조회 (주문번호 + 휴대폰) |
+| `naver-login` | 네이버 로그인 연결 |
+| `delete-account` | 회원 탈퇴 |
+
+**방법 A – 대시보드 (쉬움)**: **Edge Functions → Deploy a new function → Via Editor**
+→ 함수 이름 입력 → 해당 `index.ts` 내용 붙여 넣기 → Deploy.
+배포 후 각 함수의 **Details/Settings 에서 "Enforce JWT verification"(JWT 검증)을 끄세요.** (함수가 직접 로그인 확인을 합니다)
+
+**방법 B – 명령어 (PC에 Node.js 필요)**
+```powershell
+cd D:\ckaWeb
+npx supabase login
+npx supabase link --project-ref <프로젝트ID>     # Project Settings 에 있는 ID
+npx supabase functions deploy                    # supabase/config.toml 설정(JWT 검증 끔)이 자동 적용
+```
+
+**비밀값 넣기**: **Edge Functions → Secrets** (또는 `npx supabase secrets set 이름=값`)
+
+| 이름 | 값 |
+|---|---|
+| `TOSS_SECRET_KEY` | 토스페이먼츠 **시크릿 키** (3단계) |
+| `NAVER_CLIENT_ID` | 네이버 Client ID (6단계) |
+| `NAVER_CLIENT_SECRET` | 네이버 Client Secret (6단계) |
+
+## 3단계. 토스페이먼츠 (카드 · 네이버페이 · 카카오페이 · 삼성페이)
+
+1. https://www.tosspayments.com 가입 → 상점관리자 로그인
+   - **계약 전에도 테스트 키가 바로 나옵니다.** 개발자센터 → API 키 → **결제위젯 연동 키**
+2. 테스트부터:
+   - 클라이언트 키(`test_gck_...`) → `assets/config.js` 의 `tossClientKey`
+   - 시크릿 키(`test_gsk_...`) → Supabase Secrets 의 `TOSS_SECRET_KEY`
+   - ⚠ 클라이언트 키와 시크릿 키는 **같은 화면의 한 쌍**이어야 결제 승인이 됩니다.
+   - 테스트 결제는 실제 돈이 나가지 않습니다. 개발자센터 → 테스트 결제내역에서 확인.
+3. **전자결제 신청(계약)**: 사업자등록증, 서비스 URL(https://ckapplication.com), 통신판매업 신고번호 준비.
+   - 이용약관·개인정보처리방침·환불 규정·사업자 정보가 사이트에 보여야 심사가 수월합니다 (이미 반영됨).
+   - 네이버페이·카카오페이·삼성페이 등 간편결제는 **토스페이먼츠를 통해 추가 신청**합니다 (각 사와 따로 계약 불필요).
+4. 상점관리자 → **결제위젯 → 결제 UI 설정**에서 카드, 네이버페이, 카카오페이, 삼성페이를 켜기.
+   - **가상계좌는 꺼 두세요.** (입금 알림 웹훅이 아직 연결되어 있지 않습니다)
+   - 테스트 환경에서는 일부 간편결제가 표시되지 않을 수 있습니다.
+5. 계약 완료 후 **라이브 키(`live_gck_` / `live_gsk_`)**로 두 곳 모두 교체 → 실제 결제 시작.
+
+## 4단계. 카카오 로그인
+
+1. https://developers.kakao.com → 내 애플리케이션 → 애플리케이션 추가
+2. **카카오 로그인** 활성화 → Redirect URI:
+   `https://<프로젝트ID>.supabase.co/auth/v1/callback`
+3. **동의항목**: 닉네임(필수), **카카오계정(이메일)** – 이메일은 **비즈 앱 전환**(사업자 정보 등록)이 필요할 수 있습니다.
+4. **앱 키 → REST API 키**, **보안 → Client Secret** 생성
+5. Supabase → **Authentication → Sign In / Providers → Kakao** 켜고 REST API 키(Client ID)와 Client Secret 입력
+
+## 5단계. 구글 로그인
+
+1. https://console.cloud.google.com → 프로젝트 생성 → **OAuth 동의 화면**(외부) 작성
+2. **사용자 인증 정보 → OAuth 클라이언트 ID → 웹 애플리케이션**
+   - 승인된 리디렉션 URI: `https://<프로젝트ID>.supabase.co/auth/v1/callback`
+3. Supabase → **Providers → Google** 켜고 Client ID / Client Secret 입력
+
+## 6단계. 네이버 로그인
+
+1. https://developers.naver.com → Application → 애플리케이션 등록 → API: **네이버 로그인**
+2. 제공 정보: **이메일 주소(필수)**, 이름, 휴대전화번호
+3. 환경: PC 웹 / 서비스 URL `https://ckapplication.com` / Callback URL **`https://ckapplication.com/naver-callback.html`**
+4. Client ID → `assets/config.js` 의 `naverClientId`, Client ID·Secret → Supabase Secrets (2단계 표)
+5. 개발 중에는 등록한 **멤버 계정만** 로그인됩니다. 모두가 쓰려면 네이버 **검수 요청**이 필요합니다.
+
+## 7단계. 반영 · 확인
+
+```powershell
+cd D:\ckaWeb
+git pull
+# assets/config.js 수정 후
+git add assets/config.js
+git commit -m "Supabase·토스페이먼츠 키 설정"
+git push
+```
+배포 후 확인 순서: 회원가입(이메일 인증) → 로그인 → 상품 담기 → 결제(테스트 키) → 마이페이지 주문 내역 → 로그아웃 후 비회원 주문 → 비회원 주문조회.
+
+---
+
+## 운영 방법
+
+| 하고 싶은 일 | 하는 곳 |
+|---|---|
+| 새 주문 확인 | Supabase → **Table Editor → orders** (status = `paid`). `web3formsKey`를 넣으면 새 주문 알림 메일도 옵니다. |
+| 배송 처리 | orders 행에서 `status` 를 `shipped`, `tracking_no` 에 송장번호 입력 → 고객 마이페이지·주문조회에 표시 |
+| 배송 완료 | `status` 를 `delivered` 로 |
+| 주문 취소·환불 | 토스페이먼츠 상점관리자에서 **결제 취소** → orders `status` 를 `cancelled` 로 |
+| 상품 가격·재고·숨김 | Supabase → **Table Editor → products** (`price`, `sale_price`, `stock`, `is_active`) |
+| 상품 추가 | products 에 행 추가. 사진은 `images/products/` 폴더에 넣고 push → `image` 칸에 경로 입력 |
+| 회원 목록 | Supabase → **Authentication → Users**, 상세 정보는 Table Editor → profiles |
+| 배송비 변경 | `assets/config.js` 와 `supabase/functions/create-order/index.ts` **두 곳 모두** 수정 |
+
+`assets/products.js` 는 이제 **Supabase 연결 전 미리보기용 예시**입니다. 연결 후에는 상품을 Supabase에서 관리합니다.
+상품 상세의 "상품정보 제공 고시" 공통 항목(사용기한, 제조업자, 주의사항 등)은 `assets/products.js` 의 `PRODUCT_COMMON_INFO` 에서 고칩니다.
+
+## 법적으로 확인할 것
+
+- `privacy.html` 의 **국외 이전** 표에 실제 Supabase 서버 지역을 적고, 택배사 이름을 넣으세요.
+- 화장품 상세 설명에 의약품처럼 보이는 효능(치료, 재생, 염증 완화 등)을 쓰지 마세요. 미백·주름·자외선차단 표현은 식약처 기능성 심사를 받은 제품만 가능합니다.
+- 실제 판매 상품은 **화장품책임판매업 등록** 업체의 제품이어야 합니다.

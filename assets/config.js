@@ -1,27 +1,37 @@
 /* =========================================================
    CK Application 사이트 설정
    이 파일만 고치면 사이트 전체에 반영됩니다.
+   자세한 설정 방법은 SHOP-SETUP.md 를 보세요.
    ========================================================= */
 window.SITE = {
   name: "CK Application",
   email: "info@ckapplication.com",
 
-  // 문의/주문 메일 받기: https://web3forms.com 에서 info@ckapplication.com 으로
-  // Access Key를 발급받아 아래 따옴표 안에 붙여 넣으세요.
+  // ---- Supabase (회원·주문 DB) ----
+  // Supabase 대시보드 → Project Settings → API 에서 복사하세요.
+  // (anon / publishable 키는 공개되어도 되는 키입니다. service_role 키는 절대 넣지 마세요!)
+  supabaseUrl: "",       // 예: "https://abcdefgh.supabase.co"
+  supabaseAnonKey: "",   // 예: "eyJhbGciOi..." 또는 "sb_publishable_..."
+
+  // ---- 토스페이먼츠 결제위젯 ----
+  // 지금 값은 토스페이먼츠 공식 문서용 '테스트' 키입니다 (실제 돈이 나가지 않음).
+  // 계약 후 상점관리자 → 개발자센터 → API 키 → '결제위젯 연동 키'의 클라이언트 키로 바꾸세요.
+  tossClientKey: "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm",
+
+  // ---- 네이버 로그인 ----
+  // 네이버 개발자센터(developers.naver.com) 애플리케이션의 Client ID
+  naverClientId: "",
+
+  // ---- 문의 메일 (Web3Forms) ----
+  // https://web3forms.com 에서 info@ckapplication.com 으로 발급받은 Access Key
+  // (문의 메일 + 새 주문 알림 메일에 사용)
   web3formsKey: "",
 
-  // 무통장입금 계좌 (실제 계좌로 바꾸세요)
-  bank: {
-    name: "OO은행",
-    account: "000-000000-00-000",
-    holder: "예금주명",
-  },
-
-  // 배송비 정책
+  // 배송비 정책 (supabase/functions/create-order 의 값과 같게 맞추세요)
   shippingFee: 3000,
   freeShippingOver: 30000,
 
-  // 사업자 정보 (전자상거래법상 쇼핑몰 화면에 표시해야 하는 항목입니다. 실제 정보로 바꾸세요)
+  // 사업자 정보 (모든 페이지 하단에 표시)
   business: {
     company: "씨케이어플리케이션",
     ceo: "최장권",

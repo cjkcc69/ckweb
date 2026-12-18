@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>회원가입 | CK Application</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="signup">
+  <header id="site-header"></header>
+  <main>
+    <div class="container">
+      <div class="auth-box" id="box">
+        <h1>회원가입</h1>
+        <p class="sub">가입하면 배송지 저장, 주문 내역 확인이 편해집니다.</p>
+        <div id="setup"></div>
+
+        <div id="social"></div>
+        <div class="divider">또는 이메일로 가입</div>
+
+        <form class="form" id="signup-form">
+          <label>이메일 *<input type="email" name="email" required autocomplete="email" /></label>
+          <label>비밀번호 * <span class="muted" style="font-weight:400">(8자 이상, 영문·숫자 포함)</span><input type="password" name="password" required minlength="8" autocomplete="new-password" /></label>
+          <label>비밀번호 확인 *<input type="password" name="password2" required minlength="8" autocomplete="new-password" /></label>
+          <div class="row-2">
+            <label>이름 *<input name="name" required autocomplete="name" /></label>
+            <label>휴대폰 번호 *<input name="phone" required inputmode="numeric" placeholder="010-0000-0000" autocomplete="tel" /></label>
+          </div>
+          <div class="agree-box">
+            <label class="check all"><input type="checkbox" id="agree-all" /> 전체 동의</label>
+            <label class="check"><input type="checkbox" class="ag" name="age" required /> 만 14세 이상입니다. (필수)</label>
+            <label class="check"><input type="checkbox" class="ag" name="terms" required /> <a href="terms.html" target="_blank"><u>이용약관</u></a> 동의 (필수)</label>
+            <label class="check"><input type="checkbox" class="ag" name="privacy" required /> <a href="privacy.html" target="_blank"><u>개인정보 수집·이용</u></a> 동의 (필수)</label>
+            <label class="check"><input type="checkbox" class="ag" name="marketing" /> 할인·이벤트 등 마케팅 정보 수신 동의 (선택)</label>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%">가입하기</button>
+          <p class="form-msg" id="msg"></p>
+        </form>
+        <div class="auth-links"><span>이미 회원이신가요?</span><a href="login.html"><b>로그인</b></a></div>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const social = document.getElementById("social");
+    social.innerHTML = CKAuth.socialButtons("시작하기");
+    CKAuth.bindSocial(social, msg);
+    if (!CK.configured) document.getElementById("setup").innerHTML = CK.setupNotice("회원가입");
+
+    const all = document.getElementById("agree-all");
+    const boxes = [...document.querySelectorAll(".ag")];
+    all.addEventListener("change", () => boxes.forEach((b) => (b.checked = all.checked)));
+    boxes.forEach((b) => b.addEventListener("change", () => (all.checked = boxes.every((x) => x.checked))));
+
+    document.getElementById("signup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      msg.className = "form-msg err";
+      if (f.password.value !== f.password2.value) { msg.textContent = "비밀번호가 서로 다릅니다."; return; }
+      if (!/[A-Za-z]/.test(f.password.value) || !/\d/.test(f.password.value)) { msg.textContent = "비밀번호에 영문과 숫자를 모두 넣어 주세요."; return; }
+      if (CK.digits(f.phone.value).length < 10) { msg.textContent = "휴대폰 번호를 정확히 입력해 주세요."; return; }
+      msg.className = "form-msg";
+      msg.textContent = "가입 처리 중…";
+      try {
+        if (!CK.sb) throw new Error("회원 서버(Supabase)가 아직 설정되지 않았습니다.");
+        const { data, error } = await CK.sb.auth.signUp({
+          email: f.email.value.trim(),
+          password: f.password.value,
+          options: {
+            data: { name: f.name.value.trim(), phone: CK.digits(f.phone.value), marketing_agree: f.marketing.checked },
+            emailRedirectTo: location.origin + "/login.html?confirmed=1",
+          },
+        });
+        if (error) throw error;
+        if (data.session) { location.replace(CKAuth.next); return; } // 이메일 인증을 끈 경우 바로 로그인
+        document.getElementById("box").innerHTML = `
+          <h1>메일을 확인해 주세요 📧</h1>
+          <p class="sub" style="margin-top:10px"><b>${CK.esc(f.email.value)}</b> 로 인증 메일을 보냈습니다.<br />메일의 링크를 누르면 가입이 완료됩니다.</p>
+          <p class="muted" style="font-size:.88rem">메일이 보이지 않으면 스팸함도 확인해 주세요.</p>
+          <a class="btn btn-ghost" style="margin-top:16px" href="login.html">로그인 화면으로</a>`;
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = CKAuth.ko(err);
+      }
+    });
+  </script>
+</body>
+</html>

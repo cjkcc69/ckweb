@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주문/결제 | CK 코스메틱 몰</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="checkout">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-head" style="padding:48px 0 16px">
+      <div class="container">
+        <h1>주문 / 결제</h1>
+      </div>
+    </div>
+    <div class="container" id="root"><p class="empty">불러오는 중…</p></div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://js.tosspayments.com/v2/standard"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const { won, esc, priceOf, digits } = CK;
+    const root = document.getElementById("root");
+    let widgets = null;
+
+    async function start() {
+      await CK.loadProducts();
+      const cart = CK.cartDetail();
+      if (!cart.lines.length) { location.replace("cart.html"); return; }
+      if (!CK.configured) { root.innerHTML = CK.setupNotice("온라인 결제"); return; }
+      if (!window.TossPayments) { root.innerHTML = `<div class="notice" style="margin:32px 0">결제 모듈을 불러오지 못했습니다. 새로고침해 주세요.</div>`; return; }
+
+      const user = await CK.getUser();
+      let profile = {};
+      if (user) {
+        const { data } = await CK.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+        profile = data || {};
+      }
+
+      root.innerHTML = `
+        <form class="checkout" id="order-form" novalidate>
+          <div>
+            ${user
+              ? `<div class="member-bar"><span>👤 <b>${esc(profile.name || user.email)}</b> 님으로 주문합니다.</span><a href="mypage.html" class="muted"><u>배송지 관리</u></a></div>`
+              : `<div class="member-bar"><span>비회원으로 주문합니다. 주문 후 <b>주문번호 + 휴대폰 번호</b>로 조회할 수 있어요.</span><a class="btn btn-ghost btn-sm" href="login.html?next=checkout.html">로그인하고 주문</a></div>`}
+
+            <h2 style="margin-top:24px">주문 상품</h2>
+            ${cart.lines.map((l) => `<div class="mini-line"><span>${esc(l.product.name)} ${esc(l.product.volume)} × ${l.qty}</span><span>${won(priceOf(l.product) * l.qty)}</span></div>`).join("")}
+
+            <h2>주문자 정보</h2>
+            <div class="form" style="display:grid;gap:14px">
+              <div class="row-2">
+                <label>이름 *<input name="o_name" required value="${esc(profile.name || "")}" /></label>
+                <label>휴대폰 번호 *<input name="o_phone" required inputmode="numeric" placeholder="010-0000-0000" value="${esc(CK.phoneFmt(profile.phone || ""))}" /></label>
+              </div>
+              <label>이메일 * <span class="muted" style="font-weight:400">(주문 확인 메일)</span><input type="email" name="o_email" required value="${esc(user?.email || "")}" /></label>
+            </div>
+
+            <h2>배송지 <label class="check" style="display:inline-flex;margin-left:10px;font-size:.85rem"><input type="checkbox" id="same" checked /> 주문자와 동일</label></h2>
+            <div class="form" style="display:grid;gap:14px">
+              <div class="row-2">
+                <label>받는 분 *<input name="r_name" required /></label>
+                <label>받는 분 휴대폰 *<input name="r_phone" required inputmode="numeric" /></label>
+              </div>
+              <div class="row-2">
+                <label>우편번호<input name="zipcode" value="${esc(profile.zipcode || "")}" /></label>
+                <span></span>
+              </div>
+              <label>주소 *<input name="address" required placeholder="도로명 주소와 상세 주소" value="${esc(profile.address || "")}" /></label>
+              <label>배송 요청사항<input name="memo" placeholder="예: 문 앞에 놓아 주세요" /></label>
+              ${!user ? `<label class="check"><input type="checkbox" name="guest_agree" required /> 비회원 주문을 위한 <a href="privacy.html" target="_blank"><u>개인정보 수집·이용</u></a>에 동의합니다. (필수)</label>` : ""}
+            </div>
+
+            <h2>결제 수단</h2>
+            <div id="payment-method"></div>
+            <div id="agreement"></div>
+          </div>
+
+          <aside class="summary-box">
+            <h3 style="margin-bottom:12px">결제 금액</h3>
+            <div class="line"><span>상품 금액</span><span>${won(cart.subtotal)}</span></div>
+            <div class="line"><span>배송비</span><span>${cart.shipping ? won(cart.shipping) : "무료"}</span></div>
+            <div class="line total"><span>총 결제 금액</span><span id="total">${won(cart.total)}</span></div>
+            <button class="btn btn-accent" style="width:100%;margin-top:16px" type="submit" id="pay-btn" disabled>결제 수단 불러오는 중…</button>
+            <p class="form-msg err" id="msg" style="margin-top:10px"></p>
+            <p class="muted" style="font-size:.8rem;margin-top:6px">결제는 토스페이먼츠를 통해 안전하게 처리됩니다.</p>
+          </aside>
+        </form>`;
+
+      const f = document.getElementById("order-form");
+      const same = document.getElementById("same");
+      const syncReceiver = () => {
+        if (!same.checked) return;
+        f.r_name.value = f.o_name.value;
+        f.r_phone.value = f.o_phone.value;
+      };
+      syncReceiver();
+      f.o_name.addEventListener("input", syncReceiver);
+      f.o_phone.addEventListener("input", syncReceiver);
+      same.addEventListener("change", () => { if (same.checked) syncReceiver(); else { f.r_name.value = ""; f.r_phone.value = ""; f.r_name.focus(); } });
+
+      // 토스페이먼츠 결제위젯 (카드 · 네이버페이 · 카카오페이 · 삼성페이 등은 토스페이먼츠 상점관리자에서 켜고 끕니다)
+      const tossPayments = TossPayments(SITE.tossClientKey);
+      widgets = tossPayments.widgets({ customerKey: user ? user.id : TossPayments.ANONYMOUS });
+      await widgets.setAmount({ currency: "KRW", value: cart.total });
+      await Promise.all([
+        widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
+        widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
+      ]);
+      const btn = document.getElementById("pay-btn");
+      btn.disabled = false;
+      btn.textContent = `${won(cart.total)} 결제하기`;
+
+      f.addEventListener("submit", (e) => pay(e, f, btn));
+    }
+
+    async function pay(e, f, btn) {
+      e.preventDefault();
+      const msg = document.getElementById("msg");
+      msg.textContent = "";
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      if (digits(f.o_phone.value).length < 10 || digits(f.r_phone.value).length < 10) {
+        msg.textContent = "휴대폰 번호를 정확히 입력해 주세요."; return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "주문 확인 중…";
+      try {
+        // 1) 서버에서 금액을 다시 계산해 주문 생성
+        const order = await CK.fn("create-order", {
+          items: CK.getCart().map((i) => ({ id: i.id, qty: i.qty })),
+          orderer: { name: f.o_name.value, phone: f.o_phone.value, email: f.o_email.value },
+          shipping: { receiver: f.r_name.value, phone: f.r_phone.value, zipcode: f.zipcode.value, address: f.address.value, memo: f.memo.value },
+        });
+        await widgets.setAmount({ currency: "KRW", value: order.amount });
+        document.getElementById("total").textContent = won(order.amount);
+
+        // 2) 결제창 열기 → 완료되면 payment-success.html 로 이동
+        await widgets.requestPayment({
+          orderId: order.orderId,
+          orderName: order.orderName,
+          successUrl: location.origin + "/payment-success.html",
+          failUrl: location.origin + "/payment-fail.html",
+          customerEmail: f.o_email.value,
+          customerName: f.o_name.value,
+          customerMobilePhone: digits(f.o_phone.value),
+        });
+      } catch (err) {
+        // 사용자가 결제창을 닫은 경우 등
+        msg.textContent = err.code === "USER_CANCEL" ? "결제를 취소했습니다." : (err.message || "결제를 진행하지 못했습니다.");
+        btn.disabled = false;
+        btn.textContent = "다시 결제하기";
+      }
+    }
+
+    start().catch((e) => {
+      console.error(e);
+      root.innerHTML = `<div class="notice" style="margin:32px 0">결제 화면을 준비하지 못했습니다: ${esc(e.message || e)}</div>`;
+    });
+  </script>
+</body>
+</html>

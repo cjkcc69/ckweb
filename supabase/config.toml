@@ -1,0 +1,18 @@
+# Supabase CLI 로 배포할 때 사용하는 함수 설정입니다.
+# 각 함수가 직접 로그인/권한을 확인하므로, 게이트웨이의 JWT 검사는 끕니다.
+# (대시보드에서 만들 때는 함수 설정의 "Enforce JWT verification"(JWT 검증) 을 끄세요)
+
+[functions.create-order]
+verify_jwt = false
+
+[functions.confirm-payment]
+verify_jwt = false
+
+[functions.lookup-order]
+verify_jwt = false
+
+[functions.naver-login]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false

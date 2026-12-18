@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>장바구니 · 주문 | CK 코스메틱 몰</title>
+  <title>장바구니 | CK 코스메틱 몰</title>
   <link rel="stylesheet" href="assets/style.css" />
 </head>
 <body data-page="cart">
@@ -12,26 +12,21 @@
   <main>
     <div class="page-head" style="padding:48px 0 24px">
       <div class="container">
-        <h1>장바구니 · 주문하기</h1>
-        <p>상품을 확인하고 주문서를 작성해 주세요.</p>
+        <h1>장바구니</h1>
+        <p>담은 상품을 확인하고 주문해 주세요.</p>
       </div>
     </div>
-    <div class="container" id="cart-root"></div>
+    <div class="container" id="cart-root"><p class="empty">불러오는 중…</p></div>
   </main>
 
   <footer id="site-footer"></footer>
   <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
   <script src="assets/common.js"></script>
   <script>
     const { won, esc, priceOf } = CK;
     const root = document.getElementById("cart-root");
-
-    function orderNo() {
-      const d = new Date();
-      const p = (n) => String(n).padStart(2, "0");
-      return `CK${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    }
 
     function draw() {
       const { lines, subtotal, shipping, total } = CK.cartDetail();
@@ -47,7 +42,7 @@
                 <a href="product.html?id=${encodeURIComponent(l.id)}"><img src="${esc(l.product.image)}" alt="" /></a>
                 <div>
                   <h3>${esc(l.product.name)} <span class="muted" style="font-weight:400;font-size:.85rem">${esc(l.product.volume)}</span></h3>
-                  <div class="muted" style="font-size:.9rem">${won(priceOf(l.product))}</div>
+                  <div class="muted" style="font-size:.9rem">${won(priceOf(l.product))}${l.product.stock === 0 ? ' · <b style="color:#c62828">품절</b>' : ""}</div>
                   <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
                     <div class="qty">
                       <button type="button" data-act="minus" data-id="${esc(l.id)}">−</button>
@@ -59,47 +54,19 @@
                 </div>
                 <strong>${won(priceOf(l.product) * l.qty)}</strong>
               </div>`).join("")}
-
-            <h2 style="font-size:1.25rem;margin:36px 0 16px">주문서 작성</h2>
-            <form class="form" id="order-form">
-              <div class="row-2">
-                <label>주문자 이름 *<input name="name" required /></label>
-                <label>휴대폰 번호 *<input name="phone" required placeholder="010-0000-0000" /></label>
-              </div>
-              <label>이메일 *<input type="email" name="email" required /></label>
-              <div class="row-2">
-                <label>받는 분 *<input name="receiver" required /></label>
-                <label>우편번호<input name="zipcode" /></label>
-              </div>
-              <label>배송 주소 *<input name="address" required placeholder="도로명 주소와 상세 주소" /></label>
-              <label>배송 요청사항<input name="memo" placeholder="예: 문 앞에 놓아 주세요" /></label>
-              <label>입금자명 *<input name="depositor" required placeholder="주문자와 다르면 꼭 적어 주세요" /></label>
-              <label class="check"><input type="checkbox" required /> 주문 상품 정보와 결제 금액을 확인했으며, <a href="privacy.html" target="_blank"><u>개인정보 수집·이용</u></a>에 동의합니다. (필수)</label>
-              <div id="key-warn"></div>
-            </form>
+            <p style="margin-top:18px"><a href="shop.html" class="muted"><u>← 쇼핑 계속하기</u></a></p>
           </div>
 
           <aside class="summary-box">
-            <h3 style="margin-bottom:12px">결제 정보</h3>
+            <h3 style="margin-bottom:12px">결제 예정 금액</h3>
             <div class="line"><span>상품 금액</span><span>${won(subtotal)}</span></div>
             <div class="line"><span>배송비</span><span>${shipping ? won(shipping) : "무료"}</span></div>
             ${shipping ? `<p class="muted" style="font-size:.82rem">${won(SITE.freeShippingOver - subtotal)} 더 담으면 무료배송</p>` : ""}
-            <div class="line total"><span>총 결제 금액</span><span>${won(total)}</span></div>
-            <div class="bank" style="font-size:.9rem">
-              <strong>결제 방법: 무통장입금</strong><br />
-              ${esc(SITE.bank.name)} ${esc(SITE.bank.account)}<br />
-              예금주: ${esc(SITE.bank.holder)}
-            </div>
-            <button class="btn btn-accent" style="width:100%" type="submit" form="order-form" id="order-btn">${won(total)} 주문하기</button>
-            <p class="form-msg" id="order-msg" style="margin-top:10px"></p>
+            <div class="line total"><span>합계</span><span>${won(total)}</span></div>
+            <a class="btn btn-accent" style="width:100%;margin-top:16px" href="checkout.html">주문하기</a>
+            <p class="muted" style="font-size:.82rem;margin-top:10px;text-align:center">카드 · 네이버페이 · 카카오페이 · 삼성페이</p>
           </aside>
         </div>`;
-
-      if (!SITE.web3formsKey) {
-        document.getElementById("key-warn").innerHTML =
-          `<div class="notice">⚠ 사이트 관리자 안내: assets/config.js 에 web3formsKey 를 입력해야 주문이 메일로 접수됩니다.</div>`;
-      }
-      document.getElementById("order-form").addEventListener("submit", submitOrder);
     }
 
     root.addEventListener("click", (e) => {
@@ -116,58 +83,7 @@
       if (e.target.dataset.act === "set") { CK.setQty(e.target.dataset.id, parseInt(e.target.value) || 1); draw(); }
     });
 
-    async function submitOrder(e) {
-      e.preventDefault();
-      const form = e.target;
-      const msg = document.getElementById("order-msg");
-      const btn = document.getElementById("order-btn");
-      const { lines, subtotal, shipping, total } = CK.cartDetail();
-      const f = Object.fromEntries(new FormData(form));
-      const no = orderNo();
-      const items = lines.map((l) => `- ${l.product.name} (${l.product.volume}) x ${l.qty}개 = ${won(priceOf(l.product) * l.qty)}`).join("\n");
-
-      btn.disabled = true;
-      msg.className = "form-msg";
-      msg.textContent = "주문을 접수하는 중입니다…";
-      try {
-        await CK.sendForm(`[CK 코스메틱 몰] 새 주문 ${no} / ${won(total)}`, {
-          "주문번호": no,
-          "주문상품": items,
-          "상품금액": won(subtotal),
-          "배송비": shipping ? won(shipping) : "무료",
-          "총결제금액": won(total),
-          "주문자": f.name,
-          "휴대폰": f.phone,
-          email: f.email,
-          "받는분": f.receiver,
-          "우편번호": f.zipcode || "-",
-          "주소": f.address,
-          "배송요청": f.memo || "-",
-          "입금자명": f.depositor,
-          "결제방법": "무통장입금",
-        });
-        CK.clearCart();
-        root.innerHTML = `
-          <div class="done-box">
-            <h2>주문이 접수되었습니다 🎉</h2>
-            <p class="muted">주문번호 <strong>${esc(no)}</strong></p>
-            <div class="bank">
-              아래 계좌로 <strong>${won(total)}</strong>을 입금해 주세요.<br />
-              ${esc(SITE.bank.name)} ${esc(SITE.bank.account)} (예금주: ${esc(SITE.bank.holder)})<br />
-              입금자명: <strong>${esc(f.depositor)}</strong>
-            </div>
-            <p class="muted" style="font-size:.9rem">입금이 확인되면 영업일 기준 2~3일 이내에 발송해 드립니다. 주문 관련 문의: ${esc(SITE.email)}</p>
-            <p style="margin-top:20px"><a class="btn btn-ghost" href="shop.html">쇼핑 계속하기</a></p>
-          </div>`;
-        window.scrollTo(0, 0);
-      } catch (err) {
-        msg.className = "form-msg err";
-        msg.textContent = err.message;
-        btn.disabled = false;
-      }
-    }
-
-    draw();
+    CK.loadProducts().then(draw);
   </script>
 </body>
 </html>
