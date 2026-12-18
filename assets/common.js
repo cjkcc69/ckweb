@@ -123,7 +123,7 @@
           앱 개인정보처리방침: <a href="sunnycompass/privacy/"><u>써니 나침반</u></a> · <a href="talktominute/privacy/"><u>톡투미닛</u></a>
         </div>
         <div class="biz">
-          상호: ${esc(b.company)} · 대표: ${esc(b.ceo)} · 사업자등록번호: ${esc(b.regNo)}<br />
+          상호: ${esc(b.company)} · 대표: ${esc(b.ceo)} · 사업자등록번호: ${esc(b.regNo)} · 통신판매업신고: ${esc(b.mailOrderNo)}<br />
           주소: ${esc(b.address)} · 전화: ${esc(b.phone)} · 이메일: ${esc(S.email)}<br />
           © ${new Date().getFullYear()} ${esc(S.name)}. All rights reserved.
         </div>
