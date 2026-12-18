@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>상품 상세 | CK 코스메틱 몰</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="product">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="container" id="product-root"></div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const { won, esc, priceOf } = CK;
+    const root = document.getElementById("product-root");
+    const id = new URLSearchParams(location.search).get("id");
+    const p = CK.findProduct(id);
+    const info = window.PRODUCT_COMMON_INFO || {};
+
+    if (!p) {
+      root.innerHTML = `<div class="empty"><p>상품을 찾을 수 없습니다.</p><p style="margin-top:16px"><a class="btn btn-ghost" href="shop.html">코스메틱 몰로 돌아가기</a></p></div>`;
+    } else {
+      document.title = `${p.name} | CK 코스메틱 몰`;
+      const soldOut = p.stock === 0;
+      root.innerHTML = `
+        <p style="padding-top:24px;font-size:.9rem" class="muted"><a href="shop.html">코스메틱 몰</a> › <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
+        <div class="detail">
+          <div class="thumb"><img src="${esc(p.image)}" alt="${esc(p.name)}" /></div>
+          <div>
+            <span class="cat" style="color:var(--accent);font-weight:700;font-size:.85rem">${esc(p.category)}</span>
+            ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ""}
+            <h1>${esc(p.name)}</h1>
+            <p class="muted">${esc(p.summary)}</p>
+            <div class="price">${p.salePrice != null ? `<del>${won(p.price)}</del>${won(p.salePrice)}` : won(p.price)}</div>
+            <table class="info-table">
+              <tr><th>용량</th><td>${esc(p.volume)}</td></tr>
+              <tr><th>배송비</th><td>${won(SITE.shippingFee)} (${won(SITE.freeShippingOver)} 이상 무료)</td></tr>
+              <tr><th>재고</th><td>${soldOut ? "품절" : "구매 가능"}</td></tr>
+            </table>
+            ${soldOut ? `<div class="notice" style="margin-top:18px">현재 품절된 상품입니다. 재입고 문의는 <a href="contact.html"><u>문의하기</u></a>를 이용해 주세요.</div>` : `
+            <div style="margin-top:18px;display:flex;align-items:center;gap:14px">
+              <span style="font-weight:600">수량</span>
+              <div class="qty">
+                <button type="button" id="minus">−</button>
+                <input type="number" id="qty" value="1" min="1" max="${p.stock ?? 99}" />
+                <button type="button" id="plus">+</button>
+              </div>
+              <strong id="line-total" style="margin-left:auto"></strong>
+            </div>
+            <div class="buy-row">
+              <button class="btn btn-ghost" id="add-cart" style="flex:1">장바구니 담기</button>
+              <button class="btn btn-accent" id="buy-now" style="flex:1">바로 구매</button>
+            </div>
+            <p class="form-msg ok" id="cart-msg" style="margin-top:10px"></p>`}
+          </div>
+        </div>
+
+        <div class="tabs-body" style="padding-bottom:72px">
+          <h2>상품 설명</h2>
+          ${(p.description || []).map((d) => `<p style="margin-bottom:8px">${esc(d)}</p>`).join("")}
+          ${p.points && p.points.length ? `<ul style="margin-top:12px">${p.points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+
+          <h2>사용 방법</h2>
+          <p>${esc(p.usage)}</p>
+
+          <h2>상품 정보 제공 고시</h2>
+          <table class="info-table">
+            <tr><th>내용물의 용량 또는 중량</th><td>${esc(p.volume)}</td></tr>
+            <tr><th>제품 주요 사양</th><td>모든 피부용</td></tr>
+            <tr><th>사용기한 또는 개봉 후 사용기간</th><td>${esc(info.expiry)}</td></tr>
+            <tr><th>사용방법</th><td>${esc(p.usage)}</td></tr>
+            <tr><th>화장품제조업자 및 화장품책임판매업자</th><td>${esc(info.maker)}</td></tr>
+            <tr><th>제조국</th><td>${esc(info.origin)}</td></tr>
+            <tr><th>화장품법에 따라 기재해야 하는 모든 성분</th><td>${esc(p.ingredients)}</td></tr>
+            <tr><th>기능성 화장품 식약처 심사 필 유무</th><td>${esc(info.functional)}</td></tr>
+            <tr><th>사용할 때의 주의사항</th><td>${(info.caution || []).map((c) => esc(c)).join("<br />")}</td></tr>
+            <tr><th>품질보증기준</th><td>제품 이상 시 공정거래위원회 고시 소비자분쟁해결기준에 따라 보상합니다.</td></tr>
+            <tr><th>소비자상담 전화번호</th><td>${esc(info.csPhone)}</td></tr>
+          </table>
+
+          <h2>배송 · 교환 · 반품 안내</h2>
+          <ul>
+            <li>결제(입금) 확인 후 영업일 기준 2~3일 이내 출고됩니다.</li>
+            <li>상품 수령 후 7일 이내 교환·반품을 신청할 수 있습니다. 단순 변심의 경우 왕복 배송비는 고객 부담입니다.</li>
+            <li>개봉하거나 사용한 상품은 교환·반품이 제한될 수 있습니다. (상품 불량 제외)</li>
+          </ul>
+        </div>`;
+
+      if (!soldOut) {
+        const qtyEl = document.getElementById("qty");
+        const max = p.stock ?? 99;
+        const clamp = () => { qtyEl.value = Math.max(1, Math.min(max, parseInt(qtyEl.value) || 1)); showTotal(); };
+        const showTotal = () => document.getElementById("line-total").textContent = won(priceOf(p) * qtyEl.value);
+        document.getElementById("minus").onclick = () => { qtyEl.value--; clamp(); };
+        document.getElementById("plus").onclick = () => { qtyEl.value++; clamp(); };
+        qtyEl.onchange = clamp;
+        showTotal();
+        document.getElementById("add-cart").onclick = () => {
+          CK.addToCart(p.id, parseInt(qtyEl.value));
+          document.getElementById("cart-msg").innerHTML = `장바구니에 담았습니다. <a href="cart.html"><u>장바구니 보기 →</u></a>`;
+        };
+        document.getElementById("buy-now").onclick = () => {
+          CK.addToCart(p.id, parseInt(qtyEl.value));
+          location.href = "cart.html";
+        };
+      }
+    }
+  </script>
+</body>
+</html>

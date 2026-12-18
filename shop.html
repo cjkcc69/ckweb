@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>코스메틱 몰 | CK Application</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="shop">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-head">
+      <div class="container">
+        <h1>CK 코스메틱 몰</h1>
+        <p>CK가 엄선한 화장품을 만나 보세요. <span id="ship-policy"></span></p>
+      </div>
+    </div>
+
+    <section style="padding-top:32px">
+      <div class="container">
+        <div class="filters" id="filters"></div>
+        <div class="products" id="product-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/shop.js"></script>
+  <script>
+    document.getElementById("ship-policy").textContent =
+      `${CK.won(SITE.freeShippingOver)} 이상 구매 시 무료배송 (기본 배송비 ${CK.won(SITE.shippingFee)})`;
+
+    const cats = ["전체", ...new Set(PRODUCTS.map((p) => p.category))];
+    const filters = document.getElementById("filters");
+    const list = document.getElementById("product-list");
+    let current = new URLSearchParams(location.search).get("cat") || "전체";
+
+    function draw() {
+      filters.innerHTML = cats.map((c) =>
+        `<button class="chip ${c === current ? "active" : ""}" data-cat="${CK.esc(c)}">${CK.esc(c)}</button>`).join("");
+      renderProductGrid(list, current === "전체" ? PRODUCTS : PRODUCTS.filter((p) => p.category === current));
+    }
+    filters.addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (!b) return;
+      current = b.dataset.cat;
+      draw();
+    });
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>문의 | CK Application</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body data-page="contact">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-head">
+      <div class="container">
+        <h1>문의하기</h1>
+        <p>궁금한 점을 남겨 주시면 이메일로 답변드리겠습니다.</p>
+      </div>
+    </div>
+
+    <section style="padding-top:24px">
+      <div class="container" style="max-width:620px">
+        <form class="form" id="contact-form">
+          <label>문의 유형
+            <select name="type">
+              <option>써니 나침반 앱 문의</option>
+              <option>톡투미닛 앱 문의</option>
+              <option>CK Application 일반 문의</option>
+              <option>코스메틱 몰 주문/배송</option>
+              <option>교환/반품</option>
+              <option>기타</option>
+            </select>
+          </label>
+          <label>이름 *<input type="text" name="name" required /></label>
+          <label>이메일 *<input type="email" name="email" required /></label>
+          <label>내용 *<textarea name="message" required></textarea></label>
+          <label class="check"><input type="checkbox" required /> 문의 답변을 위한 <a href="privacy.html" target="_blank"><u>개인정보 수집·이용</u></a>에 동의합니다. (필수)</label>
+          <button type="submit" class="btn btn-primary" style="justify-self:start" id="send-btn">보내기</button>
+          <div class="form-msg" id="form-msg"></div>
+        </form>
+        <p class="muted" style="margin-top:28px;font-size:.92rem">이메일로 직접 문의: <a id="mail-link"></a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const link = document.getElementById("mail-link");
+    link.textContent = SITE.email;
+    link.href = "mailto:" + SITE.email;
+
+    document.getElementById("contact-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const msg = document.getElementById("form-msg");
+      const btn = document.getElementById("send-btn");
+      const f = Object.fromEntries(new FormData(form));
+      btn.disabled = true;
+      msg.className = "form-msg";
+      msg.textContent = "보내는 중입니다…";
+      try {
+        await CK.sendForm(`[CK 문의] ${f.type} - ${f.name}`, {
+          "문의유형": f.type, "이름": f.name, email: f.email, "내용": f.message,
+        });
+        msg.className = "form-msg ok";
+        msg.textContent = "문의가 접수되었습니다. 감사합니다!";
+        form.reset();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+      btn.disabled = false;
+    });
+  </script>
+</body>
+</html>

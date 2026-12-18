@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient></defs>
+<rect width="600" height="600" fill="#e5f5e8"/>
+<ellipse cx="300" cy="480" rx="150" ry="18" fill="#000" opacity=".07"/>
+<rect x="170" y="230" width="260" height="60" rx="14" fill="#2b3245"/><rect x="180" y="285" width="240" height="180" rx="30" fill="#6dbb83"/><rect x="180" y="285" width="240" height="180" rx="30" fill="url(#g)"/>
+<text x="300" y="390" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="26" letter-spacing="4" fill="#ffffff">CK</text>
+<text x="300" y="425" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" letter-spacing="3" fill="#ffffff" opacity=".9">CREAM</text>
+</svg>
