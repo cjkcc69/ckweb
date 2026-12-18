@@ -4,12 +4,12 @@
    ========================================================= */
 (function () {
   const MENU = [
-    { key: "home",     label: "홈",         href: "index.html" },
-    { key: "apps",     label: "앱",         href: "apps.html" },
-    { key: "features", label: "기능",       href: "features.html" },
-    { key: "about",    label: "소개",       href: "about.html" },
-    { key: "shop",     label: "코스메틱 몰", href: "shop.html", cls: "mall" },
-    { key: "contact",  label: "문의",       href: "contact.html" },
+    { key: "home",     label: "홈",          href: "index.html" },
+    { key: "apps",     label: "앱",          href: "apps.html" },
+    { key: "shop",     label: "코스메틱 몰",  href: "shop.html", cls: "mall" },
+    { key: "launch",   label: "브랜드 런칭",  href: "brand-launch.html" },
+    { key: "contact",  label: "문의",        href: "contact.html" },
+    { key: "about",    label: "소개",        href: "about.html" },
   ];
   const SHOP_PAGES = ["shop", "product", "cart", "checkout", "payment", "lookup"];
 

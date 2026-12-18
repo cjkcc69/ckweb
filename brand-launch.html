@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>브랜드 런칭 | CK Application</title>
+  <meta name="description" content="CK Application의 AI 디지털 제품과 코스메틱 신규 브랜드 런칭 소식" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <style>
+    .launch-hero { padding: 88px 0 72px; background: linear-gradient(135deg, #eef3ff 0%, #fff0f5 100%); }
+    .launch-hero h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.25; letter-spacing: -0.03em; margin-bottom: 16px; }
+    .launch-hero h1 .ai { color: var(--primary); }
+    .launch-hero h1 .beauty { color: var(--accent); }
+    .launch-hero p { color: var(--muted); font-size: 1.1rem; max-width: 620px; margin-bottom: 28px; }
+    .track { border-radius: 20px; padding: 36px; border: 1px solid var(--border); background: #fff; display: flex; flex-direction: column; gap: 14px; }
+    .track.ai { border-top: 5px solid var(--primary); }
+    .track.beauty { border-top: 5px solid var(--accent); }
+    .track .label { font-size: .8rem; font-weight: 800; letter-spacing: .08em; }
+    .track.ai .label { color: var(--primary); }
+    .track.beauty .label { color: var(--accent); }
+    .track h2 { font-size: 1.6rem; letter-spacing: -0.02em; }
+    .track ul { list-style: none; display: grid; gap: 10px; }
+    .track li { padding-left: 24px; position: relative; color: var(--text); }
+    .track li::before { content: "●"; position: absolute; left: 0; font-size: .7rem; top: 6px; }
+    .track.ai li::before { color: var(--primary); }
+    .track.beauty li::before { color: var(--accent); }
+    .track .btns { margin-top: auto; padding-top: 8px; }
+    .lineup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .lineup .card h3 { display: flex; align-items: center; gap: 8px; }
+    .soon-tag { font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #fff4e0; color: #9a5b00; }
+    .live-tag { font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #e6f6ec; color: #1b8a4b; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+    .step { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; position: relative; }
+    .step::before { counter-increment: step; content: "0" counter(step); font-weight: 800; font-size: 1.4rem; color: #c9d4f5; display: block; margin-bottom: 8px; }
+    .step h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .step p { color: var(--muted); font-size: .92rem; }
+    .cta-band { background: var(--text); color: #fff; border-radius: 20px; padding: 44px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .cta-band h2 { font-size: 1.6rem; margin-bottom: 6px; }
+    .cta-band p { color: #c3cad8; }
+    @media (max-width: 860px) {
+      .lineup, .steps { grid-template-columns: 1fr; }
+      .track, .cta-band { padding: 28px; }
+    }
+  </style>
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="launch-hero">
+      <div class="container">
+        <span class="badge" style="margin-bottom:14px">BRAND LAUNCHING</span>
+        <h1><span class="ai">AI 디지털 제품</span>과<br /><span class="beauty">코스메틱 신규 브랜드</span>를 런칭합니다</h1>
+        <p>CK Application은 일을 줄여 주는 AI 디지털 제품과, 일상을 가꾸는 새로운 코스메틱 브랜드를 함께 만들어 가고 있습니다.</p>
+        <div class="btns">
+          <a href="#ai" class="btn btn-primary">AI 디지털 제품</a>
+          <a href="#cosmetics" class="btn btn-accent">코스메틱 신규 브랜드</a>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <div class="container two-col" style="align-items:stretch">
+        <article class="track ai" id="ai">
+          <span class="label">AI DIGITAL PRODUCTS</span>
+          <h2>AI 디지털 제품 런칭</h2>
+          <p class="muted">현장과 사무실의 반복 업무를 AI로 줄이는 앱과 디지털 도구를 선보입니다.</p>
+          <ul>
+            <li>녹음만 하면 회의록을 정리해 주는 AI 회의록 앱</li>
+            <li>태양광·건설 현장을 위한 스마트 측정 앱</li>
+            <li>업무 현장의 목소리를 반영한 신규 AI 도구 지속 출시</li>
+          </ul>
+          <div class="btns">
+            <a href="apps.html" class="btn btn-primary">출시 앱 보기</a>
+          </div>
+        </article>
+
+        <article class="track beauty" id="cosmetics">
+          <span class="label">NEW COSMETICS BRAND</span>
+          <h2>코스메틱 신규 브랜드 런칭</h2>
+          <p class="muted">매일 쓰기 좋은 기본에 충실한 스킨케어부터 시작하는 CK의 새 코스메틱 브랜드입니다.</p>
+          <ul>
+            <li>토너·세럼·크림 등 데일리 스킨케어 라인</li>
+            <li>클렌징, 바디·핸드, 메이크업으로 라인업 확장</li>
+            <li>CK 코스메틱 몰에서 가장 먼저 만나는 신제품</li>
+          </ul>
+          <div class="btns">
+            <a href="shop.html" class="btn btn-accent">코스메틱 몰 가기</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="soft">
+      <div class="container">
+        <div class="section-title">
+          <h2>런칭 라인업</h2>
+          <p>지금 준비 중인 제품과 앞으로의 계획입니다.</p>
+        </div>
+        <div class="lineup">
+          <div class="card">
+            <div class="icon">🎙️</div>
+            <h3>톡투미닛 <span class="soon-tag">출시 준비 중</span></h3>
+            <p>녹음하면 AI가 요약·결정 사항·할 일을 정리하는 회의록 앱</p>
+          </div>
+          <div class="card">
+            <div class="icon">🧭</div>
+            <h3>써니 나침반 <span class="soon-tag">출시 준비 중</span></h3>
+            <p>태양광·건설 현장을 위한 나침반·경사계·그늘 분석 앱</p>
+          </div>
+          <div class="card">
+            <div class="icon">✨</div>
+            <h3>신규 AI 도구 <span class="soon-tag">기획 중</span></h3>
+            <p>현장과 사무실의 다음 고민을 해결할 새로운 AI 제품</p>
+          </div>
+          <div class="card">
+            <div class="icon">💧</div>
+            <h3>데일리 스킨케어 라인 <span class="soon-tag">런칭 예정</span></h3>
+            <p>토너·세럼·크림으로 시작하는 기본 스킨케어</p>
+          </div>
+          <div class="card">
+            <div class="icon">🧴</div>
+            <h3>클렌징 · 바디/핸드 <span class="soon-tag">런칭 예정</span></h3>
+            <p>매일 쓰는 세안·보습 제품</p>
+          </div>
+          <div class="card">
+            <div class="icon">💄</div>
+            <h3>메이크업 라인 <span class="soon-tag">확장 예정</span></h3>
+            <p>립 제품부터 시작하는 컬러 라인</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="section-title">
+          <h2>런칭은 이렇게 진행됩니다</h2>
+          <p>AI 제품도, 코스메틱도 같은 원칙으로 만듭니다.</p>
+        </div>
+        <div class="steps">
+          <div class="step"><h3>문제 발견</h3><p>현장과 고객의 불편을 직접 듣고 꼭 필요한 것만 고릅니다.</p></div>
+          <div class="step"><h3>기획 · 개발</h3><p>AI 기능과 제품 처방을 작게 만들어 빠르게 시험합니다.</p></div>
+          <div class="step"><h3>테스트</h3><p>실제 사용자와 함께 써 보며 품질과 사용감을 다듬습니다.</p></div>
+          <div class="step"><h3>런칭</h3><p>Google Play와 CK 코스메틱 몰에서 가장 먼저 선보입니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:0">
+      <div class="container">
+        <div class="cta-band">
+          <div>
+            <h2>런칭 협업 · 입점 · 사전 알림</h2>
+            <p>함께 제품을 만들거나, 새 제품 소식을 가장 먼저 받고 싶다면 연락해 주세요.</p>
+          </div>
+          <a href="contact.html?type=launch" class="btn btn-accent">런칭 문의하기</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/common.js"></script>
+</body>
+</html>
