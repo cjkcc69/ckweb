@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>톡투미닛 개인정보처리방침</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#16181b,#e9ecef);--sub:light-dark(#555b62,#a3aab2);--rule:light-dark(#e3e6ea,#2a2e33);--acc:light-dark(#1f6fb2,#6fb3ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 8px}
+p,li{margin:0 0 10px}
+ul{padding-left:1.2em}
+a{color:var(--acc)}
+.meta{color:var(--sub);font-size:15px}
+.lang{display:flex;gap:16px;margin:20px 0 8px;font-size:15px}
+hr{border:0;border-top:1px solid var(--rule);margin:56px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 12px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<p class="meta"><a href="/">← CK Application</a></p>
+<section id="ko" lang="ko">
+<h1>톡투미닛 개인정보처리방침</h1>
+<p class="meta">운영자: CK APPLICATION · 시행일: 2026년 12월 13일</p>
+<nav class="lang"><a href="#ko">한국어</a><a href="#en">English</a></nav>
+<h2>1. 기본 원칙</h2>
+<p>톡투미닛(이하 &quot;앱&quot;)은 회의 녹음, 음성인식(텍스트 변환), AI 회의록 작성을 <strong>모두 사용자의 기기 안에서</strong> 처리합니다. 앱은 회원가입이나 로그인을 요구하지 않으며, 개발자는 사용자의 녹음·녹취록·회의록에 접근하거나 이를 수집하지 않습니다.</p>
+<h2>2. 기기 안에만 저장되는 정보</h2>
+<p>다음 정보는 사용자의 기기에만 저장되며 개발자나 제3자의 서버로 전송되지 않습니다.</p>
+<ul>
+<li>회의 녹음 파일</li>
+<li>녹취록(음성을 변환한 텍스트)과 AI가 작성한 회의록</li>
+<li>사용자가 입력한 회의 제목, 참석자, 용어 사전, 교정 사전, 앱 설정</li>
+</ul>
+<p>이 정보는 클라우드 백업 대상에서도 제외되어 있습니다. 사용자가 회의를 삭제하거나 앱을 삭제하면 기기에서 삭제됩니다.</p>
+<h2>3. 사용자가 직접 공유하는 경우</h2>
+<p>사용자가 회의록을 PDF·Word·텍스트로 공유하거나 다운로드하면, 사용자가 선택한 앱(메일, 메신저 등)이나 기기의 다운로드 폴더로 전달됩니다. 이후의 처리는 해당 앱의 개인정보처리방침을 따릅니다.</p>
+<h2>4. 앱이 사용하는 권한</h2>
+<ul>
+<li><strong>마이크(RECORD_AUDIO):</strong> 회의 녹음과 실시간 받아쓰기</li>
+<li><strong>알림(POST_NOTIFICATIONS):</strong> 녹음 중·회의록 작성 중 상태 표시</li>
+<li><strong>포그라운드 서비스:</strong> 화면이 꺼져도 녹음과 회의록 작성이 계속되도록 함</li>
+<li><strong>인터넷:</strong> AI 요약 모델과 음성인식 언어팩을 처음 내려받을 때만 사용</li>
+</ul>
+<h2>5. 외부 서비스가 수집하는 정보</h2>
+<ul>
+<li><strong>Google ML Kit(음성인식):</strong> Google ML Kit SDK는 서비스 진단과 사용 분석을 위해 기기 정보(제조사, 모델, OS 버전), 앱 정보(패키지명, 버전), 성능 지표, 오류 코드, 설정된 언어, 사용자나 기기를 고유하게 식별하기 위한 것이 아닌 설치별 식별자를 Google로 전송할 수 있습니다. 녹음된 음성이나 인식된 텍스트는 포함되지 않습니다. 자세한 내용: <a href="https://developers.google.com/ml-kit/android-data-disclosure">https://developers.google.com/ml-kit/android-data-disclosure</a></li>
+<li><strong>AI 모델 다운로드:</strong> AI 요약 모델은 Hugging Face(huggingface.co)에서 내려받습니다. 이때 일반적인 웹 요청과 같이 IP 주소 등 접속 정보가 해당 서비스에 전달될 수 있습니다.</li>
+</ul>
+<h2>6. 아동의 개인정보</h2>
+<p>이 앱은 업무용으로 만들어졌으며 만 14세 미만 아동을 대상으로 하지 않습니다.</p>
+<h2>7. 녹음 시 유의사항</h2>
+<p>녹음 전에 회의 참석자에게 녹음 사실을 알리고 동의를 받으시기 바랍니다. 녹음과 관련된 법적 책임은 녹음하는 사용자에게 있습니다.</p>
+<h2>8. 방침의 변경</h2>
+<p>이 방침이 바뀌면 이 페이지에 게시하고 시행일을 갱신합니다.</p>
+<h2>9. 문의</h2>
+<p>CK APPLICATION<br>이메일: <a href="mailto:info@ckapplication.com">info@ckapplication.com</a></p>
+</section>
+<hr>
+<section id="en" lang="en">
+<h1>TalkToMinute Privacy Policy</h1>
+<p class="meta">Operator: CK APPLICATION · Effective date: December 13, 2026</p>
+<h2>1. Our approach</h2>
+<p>TalkToMinute (the &quot;App&quot;) records meetings, transcribes speech and writes AI meeting minutes <strong>entirely on your device</strong>. The App requires no sign-up or login, and the developer does not access or collect your recordings, transcripts or minutes.</p>
+<h2>2. Information stored only on your device</h2>
+<p>The following stays on your device and is never sent to the developer&#x27;s or any third party&#x27;s servers:</p>
+<ul>
+<li>Meeting recordings</li>
+<li>Transcripts and AI-generated minutes</li>
+<li>Meeting titles, participants, glossary, correction dictionary and settings you enter</li>
+</ul>
+<p>This data is excluded from cloud backup. It is removed from your device when you delete a meeting or uninstall the App.</p>
+<h2>3. When you share</h2>
+<p>When you share or download minutes as PDF, Word or text, they are passed to the app you choose (email, messenger, etc.) or to your device&#x27;s Downloads folder. From then on, that app&#x27;s privacy policy applies.</p>
+<h2>4. Permissions</h2>
+<ul>
+<li><strong>Microphone (RECORD_AUDIO):</strong> recording meetings and live transcription</li>
+<li><strong>Notifications (POST_NOTIFICATIONS):</strong> showing recording and processing status</li>
+<li><strong>Foreground services:</strong> keeping recording and processing running with the screen off</li>
+<li><strong>Internet:</strong> only to download the AI summary model and speech-recognition language pack</li>
+</ul>
+<h2>5. Information collected by third-party services</h2>
+<ul>
+<li><strong>Google ML Kit (speech recognition):</strong> The ML Kit SDK may send Google device information (manufacturer, model, OS version), app information (package name, version), performance metrics, error codes, configured languages, and per-installation identifiers that are not intended to uniquely identify a user or device, for diagnostics and usage analytics. It does not include recorded audio or recognized text. Details: <a href="https://developers.google.com/ml-kit/android-data-disclosure">https://developers.google.com/ml-kit/android-data-disclosure</a></li>
+<li><strong>AI model download:</strong> The AI summary model is downloaded from Hugging Face (huggingface.co). As with any web request, connection information such as your IP address may be received by that service.</li>
+</ul>
+<h2>6. Children</h2>
+<p>The App is designed for business use and is not directed to children.</p>
+<h2>7. Recording responsibly</h2>
+<p>Please inform meeting participants and obtain their consent before recording. You are responsible for complying with the recording laws that apply to you.</p>
+<h2>8. Changes</h2>
+<p>If this policy changes, the updated version will be posted on this page with a new effective date.</p>
+<h2>9. Contact</h2>
+<p>CK APPLICATION<br>Email: <a href="mailto:info@ckapplication.com">info@ckapplication.com</a></p>
+</section>
+</main>
+</body>
+</html>
