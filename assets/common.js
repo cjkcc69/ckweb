@@ -143,7 +143,7 @@
     el.className = "site-header";
     el.innerHTML = `
       <div class="container nav">
-        <a href="index.html" class="logo">CK <span>Application</span></a>
+        <a href="index.html" class="logo"><img src="favicon.svg" width="30" height="30" alt="" />CK <span>Application</span></a>
         <nav class="menu" id="menu">
           ${MENU.map((m) => `<a href="${m.href}" class="${[m.cls || "", m.key === page || (m.key === "shop" && SHOP_PAGES.includes(page)) ? "active" : ""].join(" ").trim()}">${m.label}</a>`).join("")}
         </nav>
