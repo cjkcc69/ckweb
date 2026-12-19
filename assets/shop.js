@@ -1,4 +1,4 @@
-/* 상품 카드 목록을 그리는 공통 함수 (홈, 코스메틱 몰에서 사용) */
+/* 상품 카드 목록을 그리는 공통 함수 (홈, CK쇼핑몰에서 사용) */
 function renderProductGrid(container, list) {
   const { won, esc } = window.CK;
   if (!list.length) {

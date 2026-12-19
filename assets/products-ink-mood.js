@@ -29,7 +29,7 @@
     id: "peripera-ink-mood-glowy-tint",
     brand: "페리페라",
     name: "잉크 무드 글로이 틴트",
-    category: "메이크업",
+    category: "뷰티",
     volume: "4g",
     price: 11000,          // 판매가는 직접 정하세요 (참고: 브랜드 정가 11,000원)
     salePrice: null,

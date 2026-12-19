@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>코스메틱 몰 | CK Application</title>
+  <title>CK쇼핑몰 | CK Application</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -17,8 +17,8 @@
   <main>
     <div class="page-head">
       <div class="container">
-        <h1>CK 코스메틱 몰</h1>
-        <p>CK가 엄선한 화장품을 만나 보세요. <span id="ship-policy"></span></p>
+        <h1>CK쇼핑몰</h1>
+        <p>뷰티부터 식품, 생활용품, 반려동물용품까지 CK가 고른 상품을 만나 보세요. <span id="ship-policy"></span></p>
       </div>
     </div>
 
@@ -42,7 +42,7 @@
       `${CK.won(SITE.freeShippingOver)} 이상 구매 시 무료배송 (기본 배송비 ${CK.won(SITE.shippingFee)})`;
 
     // 몰 상단 탭 (필요하면 이 목록만 고치세요)
-    const cats = ["전체", "메이크업", "스킨케어"];
+    const cats = ["전체", "뷰티", "식품", "생활용품", "반려동물용품"];
     const filters = document.getElementById("filters");
     const list = document.getElementById("product-list");
     let current = new URLSearchParams(location.search).get("cat") || "전체";

@@ -6,7 +6,7 @@
   const MENU = [
     { key: "home",     label: "홈",          href: "index.html" },
     { key: "apps",     label: "앱",          href: "apps.html" },
-    { key: "shop",     label: "코스메틱 몰",  href: "shop.html", cls: "mall" },
+    { key: "shop",     label: "CK쇼핑몰",    href: "shop.html", cls: "mall" },
     { key: "launch",   label: "브랜드 런칭",  href: "brand-launch.html" },
     { key: "contact",  label: "문의",        href: "contact.html" },
     { key: "about",    label: "소개",        href: "about.html" },
@@ -76,6 +76,7 @@
             ingredients: p.ingredients, stock: p.stock,
             optionLabel: p.option_label || "옵션", options: p.options || [],
             ingredientsByOption: p.ingredients_by_option || {}, info: p.info || {},
+            notice: p.notice || [],
           }));
         } else {
           console.warn("상품을 DB에서 불러오지 못해 예시 상품을 표시합니다.", error);

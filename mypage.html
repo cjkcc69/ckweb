@@ -73,7 +73,7 @@
             <h2 style="font-size:1.15rem;margin-bottom:14px">주문 내역</h2>
             ${oErr ? `<p class="form-msg err">주문 내역을 불러오지 못했습니다.</p>` :
               orders && orders.length ? orders.map((o) => CK.orderHtml(CK.fromRow(o))).join("") :
-              `<div class="panel empty" style="padding:40px"><p>아직 주문 내역이 없습니다.</p><p style="margin-top:12px"><a class="btn btn-accent btn-sm" href="shop.html">코스메틱 몰 둘러보기</a></p></div>`}
+              `<div class="panel empty" style="padding:40px"><p>아직 주문 내역이 없습니다.</p><p style="margin-top:12px"><a class="btn btn-accent btn-sm" href="shop.html">CK쇼핑몰 둘러보기</a></p></div>`}
           </div>
         </div>`;
 

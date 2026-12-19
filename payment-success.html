@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>결제 완료 | CK 코스메틱 몰</title>
+  <title>결제 완료 | CK쇼핑몰</title>
   <meta name="robots" content="noindex" />
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -50,7 +50,7 @@
         const flag = "ck_notified_" + order.orderNo;
         if (SITE.web3formsKey && !sessionStorage.getItem(flag)) {
           sessionStorage.setItem(flag, "1");
-          CK.sendForm(`[CK 코스메틱 몰] 새 주문 ${order.orderNo} / ${won(order.total)}`, {
+          CK.sendForm(`[CK쇼핑몰] 새 주문 ${order.orderNo} / ${won(order.total)}`, {
             "주문번호": order.orderNo,
             "상태": CK.STATUS[order.status],
             "결제수단": order.paymentMethod || "-",
