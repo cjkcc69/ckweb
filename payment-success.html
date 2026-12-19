@@ -21,6 +21,7 @@
   <script src="assets/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
   <script>
     const { esc, won } = CK;
@@ -53,7 +54,7 @@
             "주문번호": order.orderNo,
             "상태": CK.STATUS[order.status],
             "결제수단": order.paymentMethod || "-",
-            "주문상품": (order.items || []).map((i) => `${i.name} ${i.volume || ""} x ${i.qty}`).join("\n"),
+            "주문상품": (order.items || []).map((i) => `${i.name} ${i.volume || ""}${i.option ? ` [${i.option}]` : ""} x ${i.qty}`).join("\n"),
             "총결제금액": won(order.total),
             "주문자": order.ordererName,
             email: order.ordererEmail,

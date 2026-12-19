@@ -28,6 +28,7 @@
   <script src="assets/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
   <script>
     const { won, esc, priceOf } = CK;
@@ -46,15 +47,16 @@
               <div class="cart-item">
                 <a href="product.html?id=${encodeURIComponent(l.id)}"><img src="${esc(l.product.image)}" alt="" /></a>
                 <div>
-                  <h3>${esc(l.product.name)} <span class="muted" style="font-weight:400;font-size:.85rem">${esc(l.product.volume)}</span></h3>
+                  <h3>${esc(CK.displayName(l.product))} <span class="muted" style="font-weight:400;font-size:.85rem">${esc(l.product.volume)}</span></h3>
+                  ${l.optionName ? `<div style="font-size:.88rem">${esc(l.product.optionLabel || "옵션")}: <b>${esc(l.optionName)}</b></div>` : ""}
                   <div class="muted" style="font-size:.9rem">${won(priceOf(l.product))}${l.product.stock === 0 ? ' · <b style="color:#c62828">품절</b>' : ""}</div>
                   <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
                     <div class="qty">
-                      <button type="button" data-act="minus" data-id="${esc(l.id)}">−</button>
-                      <input type="number" value="${l.qty}" min="1" data-act="set" data-id="${esc(l.id)}" />
-                      <button type="button" data-act="plus" data-id="${esc(l.id)}">+</button>
+                      <button type="button" data-act="minus" data-key="${esc(l.key)}">−</button>
+                      <input type="number" value="${l.qty}" min="1" data-act="set" data-key="${esc(l.key)}" />
+                      <button type="button" data-act="plus" data-key="${esc(l.key)}">+</button>
                     </div>
-                    <button class="remove" data-act="remove" data-id="${esc(l.id)}">삭제</button>
+                    <button class="remove" data-act="remove" data-key="${esc(l.key)}">삭제</button>
                   </div>
                 </div>
                 <strong>${won(priceOf(l.product) * l.qty)}</strong>
@@ -77,15 +79,16 @@
     root.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-act]");
       if (!b) return;
-      const item = CK.getCart().find((i) => i.id === b.dataset.id);
+      const key = b.dataset.key;
+      const item = CK.getCart().find((i) => CK.keyOf(i) === key);
       if (!item) return;
-      if (b.dataset.act === "minus") CK.setQty(item.id, item.qty - 1);
-      if (b.dataset.act === "plus") CK.setQty(item.id, item.qty + 1);
-      if (b.dataset.act === "remove") CK.removeFromCart(item.id);
+      if (b.dataset.act === "minus") CK.setQty(key, item.qty - 1);
+      if (b.dataset.act === "plus") CK.setQty(key, item.qty + 1);
+      if (b.dataset.act === "remove") CK.removeFromCart(key);
       draw();
     });
     root.addEventListener("change", (e) => {
-      if (e.target.dataset.act === "set") { CK.setQty(e.target.dataset.id, parseInt(e.target.value) || 1); draw(); }
+      if (e.target.dataset.act === "set") { CK.setQty(e.target.dataset.key, parseInt(e.target.value) || 1); draw(); }
     });
 
     CK.loadProducts().then(draw);

@@ -28,6 +28,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://js.tosspayments.com/v2/standard"></script>
   <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
   <script>
     const { won, esc, priceOf, digits } = CK;
@@ -56,7 +57,7 @@
               : `<div class="member-bar"><span>비회원으로 주문합니다. 주문 후 <b>주문번호 + 휴대폰 번호</b>로 조회할 수 있어요.</span><a class="btn btn-ghost btn-sm" href="login.html?next=checkout.html">로그인하고 주문</a></div>`}
 
             <h2 style="margin-top:24px">주문 상품</h2>
-            ${cart.lines.map((l) => `<div class="mini-line"><span>${esc(l.product.name)} ${esc(l.product.volume)} × ${l.qty}</span><span>${won(priceOf(l.product) * l.qty)}</span></div>`).join("")}
+            ${cart.lines.map((l) => `<div class="mini-line"><span>${esc(CK.displayName(l.product))} ${esc(l.product.volume)}${l.optionName ? ` <b>[${esc(l.optionName)}]</b>` : ""} × ${l.qty}</span><span>${won(priceOf(l.product) * l.qty)}</span></div>`).join("")}
 
             <h2>주문자 정보</h2>
             <div class="form" style="display:grid;gap:14px">
@@ -139,7 +140,7 @@
       try {
         // 1) 서버에서 금액을 다시 계산해 주문 생성
         const order = await CK.fn("create-order", {
-          items: CK.getCart().map((i) => ({ id: i.id, qty: i.qty })),
+          items: CK.getCart().map((i) => (i.option ? { id: i.id, option: i.option, qty: i.qty } : { id: i.id, qty: i.qty })),
           orderer: { name: f.o_name.value, phone: f.o_phone.value, email: f.o_email.value },
           shipping: { receiver: f.r_name.value, phone: f.r_phone.value, zipcode: f.zipcode.value, address: f.address.value, memo: f.memo.value },
         });

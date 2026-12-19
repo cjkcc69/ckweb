@@ -290,3 +290,12 @@ footer .biz { line-height: 1.8; }
 @media (max-width: 860px) {
   .mypage, .checkout { grid-template-columns: 1fr; }
 }
+
+/* Product options (컬러 등) */
+.opt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-chip { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
+.opt-chip:hover { border-color: var(--accent); }
+.opt-chip.on { border-color: var(--accent); background: #fff0f5; color: #b8325a; box-shadow: 0 0 0 1px var(--accent) inset; }
+.ing-all { margin-top: 14px; font-size: .9rem; }
+.ing-all summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.ing-all th { width: 26%; }

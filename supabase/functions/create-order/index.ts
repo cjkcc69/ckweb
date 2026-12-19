@@ -17,6 +17,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const digits = (s: unknown) => String(s ?? "").replace(/\D/g, "");
 const text = (s: unknown, max = 200) => String(s ?? "").trim().slice(0, max);
+// 한국어 조사: 받침 있으면 "을", 없으면 "를"
+const eulReul = (w: string) => {
+  const c = w.charCodeAt(w.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "을" : "를";
+};
 
 function makeOrderNo() {
   const d = new Date(Date.now() + 9 * 3600 * 1000); // KST
@@ -42,7 +47,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const items: { id: string; qty: number }[] = Array.isArray(body.items) ? body.items : [];
+    const items: { id: string; qty: number; option?: string }[] = Array.isArray(body.items) ? body.items : [];
     const o = body.orderer || {};
     const s = body.shipping || {};
 
@@ -59,33 +64,52 @@ Deno.serve(async (req) => {
       return json({ error: "받는 분 정보와 배송 주소를 확인해 주세요." }, 400);
     }
 
-    // 같은 상품이 여러 줄이면 합치기
-    const qtyById = new Map<string, number>();
+    // 같은 상품·같은 옵션이면 한 줄로 합치기
+    const merged = new Map<string, { id: string; option: string; qty: number }>();
     for (const it of items) {
       const id = text(it.id, 64);
+      const option = text(it.option, 20);
       const qty = Math.floor(Number(it.qty));
       if (!id || !Number.isFinite(qty) || qty < 1 || qty > 99) return json({ error: "수량이 올바르지 않습니다." }, 400);
-      qtyById.set(id, (qtyById.get(id) || 0) + qty);
+      const key = id + "|" + option;
+      const prev = merged.get(key);
+      merged.set(key, { id, option, qty: (prev?.qty || 0) + qty });
     }
+    const ids = [...new Set([...merged.values()].map((m) => m.id))];
 
     const { data: products, error: pErr } = await admin
-      .from("products").select("id,name,volume,price,sale_price,stock,is_active")
-      .in("id", [...qtyById.keys()]);
+      .from("products").select("id,brand,name,volume,price,sale_price,stock,is_active,options,option_label")
+      .in("id", ids);
     if (pErr) throw pErr;
 
     const lines = [];
+    const qtyByProduct = new Map<string, number>();
     let subtotal = 0;
-    for (const [id, qty] of qtyById) {
-      const p = products?.find((x) => x.id === id);
+    for (const m of merged.values()) {
+      const p = products?.find((x) => x.id === m.id);
       if (!p || !p.is_active) return json({ error: "판매가 종료된 상품이 있습니다. 장바구니를 확인해 주세요." }, 409);
-      if (p.stock < qty) return json({ error: `'${p.name}' 재고가 부족합니다. (남은 수량 ${p.stock}개)` }, 409);
+      const opts: { code: string; name: string }[] = Array.isArray(p.options) ? p.options : [];
+      let optionText = "";
+      if (opts.length) {
+        const o = opts.find((x) => x.code === m.option);
+        const label = p.option_label || "옵션";
+        if (!o) return json({ error: `'${p.name}'의 ${label}${eulReul(label)} 다시 선택해 주세요.` }, 400);
+        optionText = `${o.code} ${o.name}`;
+      } else if (m.option) {
+        return json({ error: `'${p.name}'에는 선택할 옵션이 없습니다. 장바구니를 확인해 주세요.` }, 400);
+      }
+      const totalQty = (qtyByProduct.get(p.id) || 0) + m.qty;
+      if (p.stock < totalQty) return json({ error: `'${p.name}' 재고가 부족합니다. (남은 수량 ${p.stock}개)` }, 409);
+      qtyByProduct.set(p.id, totalQty);
       const price = p.sale_price ?? p.price;
-      subtotal += price * qty;
-      lines.push({ id: p.id, name: p.name, volume: p.volume, price, qty });
+      subtotal += price * m.qty;
+      const name = p.brand ? `[${p.brand}] ${p.name}` : p.name;
+      lines.push(optionText ? { id: p.id, name, volume: p.volume, option: optionText, price, qty: m.qty } : { id: p.id, name, volume: p.volume, price, qty: m.qty });
     }
     const shipping_fee = subtotal >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;
     const total = subtotal + shipping_fee;
-    const orderName = lines.length > 1 ? `${lines[0].name} 외 ${lines.length - 1}건` : lines[0].name;
+    const first = lines[0].name + (lines[0].option ? ` ${lines[0].option}` : "");
+    const orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건` : first).slice(0, 100);
 
     let orderNo = "";
     for (let tries = 0; tries < 3; tries++) {

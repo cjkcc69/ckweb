@@ -23,6 +23,13 @@
   const phoneFmt = (s) => digits(s).replace(/^(\d{2,3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
   const priceOf = (p) => (p.salePrice != null ? p.salePrice : p.price);
   const findProduct = (id) => (window.PRODUCTS || []).find((p) => p.id === id);
+  // 옵션(컬러 등) 표시용: "025 힙플딸기"
+  const optionText = (p, code) => {
+    if (!code || !p || !p.options) return "";
+    const o = p.options.find((x) => x.code === code);
+    return o ? `${o.code} ${o.name}` : code;
+  };
+  const displayName = (p) => (p.brand ? `[${p.brand}] ` : "") + p.name;
   const STATUS = {
     pending: "결제 대기", paid: "결제 완료", waiting_deposit: "입금 대기", failed: "결제 실패",
     cancelled: "주문 취소", shipped: "배송 중", delivered: "배송 완료",
@@ -63,10 +70,12 @@
         const { data, error } = await sb.from("products").select("*").order("sort_order").order("name");
         if (!error && data) {
           window.PRODUCTS = data.map((p) => ({
-            id: p.id, name: p.name, category: p.category, volume: p.volume, price: p.price,
+            id: p.id, brand: p.brand || "", name: p.name, category: p.category, volume: p.volume, price: p.price,
             salePrice: p.sale_price, badge: p.badge, image: p.image, summary: p.summary,
             description: p.description || [], points: p.points || [], usage: p.usage,
             ingredients: p.ingredients, stock: p.stock,
+            optionLabel: p.option_label || "옵션", options: p.options || [],
+            ingredientsByOption: p.ingredients_by_option || {}, info: p.info || {},
           }));
         } else {
           console.warn("상품을 DB에서 불러오지 못해 예시 상품을 표시합니다.", error);
@@ -91,26 +100,32 @@
     try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) {}
     updateCartCount();
   }
-  function addToCart(id, qty) {
+  // 장바구니 한 줄 = 상품 + 옵션 (같은 상품이라도 컬러가 다르면 따로 담김)
+  const keyOf = (i) => i.id + (i.option ? "|" + i.option : "");
+  function addToCart(id, qty, option) {
     const items = getCart();
     const p = findProduct(id);
     if (!p) return;
-    const found = items.find((i) => i.id === id);
+    const key = keyOf({ id, option });
+    const found = items.find((i) => keyOf(i) === key);
     const max = p.stock ?? 99;
     if (found) found.qty = Math.min(found.qty + qty, max);
-    else items.push({ id, qty: Math.min(qty, max) });
+    else items.push(option ? { id, option, qty: Math.min(qty, max) } : { id, qty: Math.min(qty, max) });
     saveCart(items);
   }
-  function setQty(id, qty) {
-    const p = findProduct(id);
-    const max = p ? (p.stock ?? 99) : 99;
-    saveCart(getCart().map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(qty, max)) } : i)));
+  function setQty(key, qty) {
+    saveCart(getCart().map((i) => {
+      if (keyOf(i) !== key) return i;
+      const p = findProduct(i.id);
+      const max = p ? (p.stock ?? 99) : 99;
+      return { ...i, qty: Math.max(1, Math.min(qty, max)) };
+    }));
   }
-  function removeFromCart(id) { saveCart(getCart().filter((i) => i.id !== id)); }
+  function removeFromCart(key) { saveCart(getCart().filter((i) => keyOf(i) !== key)); }
   function clearCart() { saveCart([]); }
   function cartDetail() {
     const lines = getCart()
-      .map((i) => ({ ...i, product: findProduct(i.id) }))
+      .map((i) => { const product = findProduct(i.id); return { ...i, key: keyOf(i), product, optionName: optionText(product, i.option) }; })
       .filter((i) => i.product);
     const subtotal = lines.reduce((s, l) => s + priceOf(l.product) * l.qty, 0);
     const shipping = subtotal === 0 || subtotal >= S.freeShippingOver ? 0 : S.shippingFee;
@@ -202,7 +217,7 @@
           <span class="status s-${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
         </div>
         <ul class="order-items">
-          ${(o.items || []).map((it) => `<li><span>${esc(it.name)} ${esc(it.volume || "")} × ${it.qty}</span><span>${won(it.price * it.qty)}</span></li>`).join("")}
+          ${(o.items || []).map((it) => `<li><span>${esc(it.name)} ${esc(it.volume || "")}${it.option ? ` <b>[${esc(it.option)}]</b>` : ""} × ${it.qty}</span><span>${won(it.price * it.qty)}</span></li>`).join("")}
         </ul>
         <div class="order-foot">
           <span class="muted">배송비 ${o.shippingFee ? won(o.shippingFee) : "무료"}${o.paymentMethod ? ` · ${esc(o.paymentMethod)}` : ""}${o.trackingNo ? ` · 송장 ${esc(o.trackingNo)}` : ""}</span>
@@ -222,7 +237,7 @@
   }
 
   window.CK = {
-    won, esc, digits, phoneFmt, priceOf, findProduct, STATUS, dateFmt,
+    won, esc, digits, phoneFmt, priceOf, findProduct, optionText, displayName, keyOf, STATUS, dateFmt,
     sb, configured, getUser, fn, loadProducts,
     getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount,
     sendForm, orderHtml, fromRow, setupNotice, updateAuthLink,

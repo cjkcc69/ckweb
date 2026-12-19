@@ -22,6 +22,7 @@
   <script src="assets/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
   <script>
     const { won, esc, priceOf } = CK;
@@ -34,8 +35,13 @@
     if (!p) {
       root.innerHTML = `<div class="empty"><p>상품을 찾을 수 없습니다.</p><p style="margin-top:16px"><a class="btn btn-ghost" href="shop.html">코스메틱 몰로 돌아가기</a></p></div>`;
     } else {
-      document.title = `${p.name} | CK 코스메틱 몰`;
+      document.title = `${CK.displayName(p)} | CK 코스메틱 몰`;
       const soldOut = p.stock === 0;
+      const pi = { ...info, ...(p.info || {}) };          // 상품별 고시 정보가 있으면 우선
+      const opts = p.options || [];
+      const optLabel = p.optionLabel || "옵션";
+      const ingBy = p.ingredientsByOption || {};
+      let selected = "";
       root.innerHTML = `
         <p style="padding-top:24px;font-size:.9rem" class="muted"><a href="shop.html">코스메틱 몰</a> › <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
         <div class="detail">
@@ -43,7 +49,8 @@
           <div>
             <span class="cat" style="color:var(--accent);font-weight:700;font-size:.85rem">${esc(p.category)}</span>
             ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ""}
-            <h1>${esc(p.name)}</h1>
+            ${p.brand ? `<div class="muted" style="font-weight:700;margin-top:8px">${esc(p.brand)}</div>` : ""}
+            <h1 style="${p.brand ? "margin-top:2px" : ""}">${esc(p.name)}</h1>
             <p class="muted">${esc(p.summary)}</p>
             <div class="price">${p.salePrice != null ? `<del>${won(p.price)}</del>${won(p.salePrice)}` : won(p.price)}</div>
             <table class="info-table">
@@ -52,6 +59,14 @@
               <tr><th>재고</th><td>${soldOut ? "품절" : "구매 가능"}</td></tr>
             </table>
             ${soldOut ? `<div class="notice" style="margin-top:18px">현재 품절된 상품입니다. 재입고 문의는 <a href="contact.html"><u>문의하기</u></a>를 이용해 주세요.</div>` : `
+            ${opts.length ? `
+            <div style="margin-top:18px">
+              <div style="font-weight:600;margin-bottom:8px">${esc(optLabel)} 선택 <span class="muted" style="font-weight:400;font-size:.85rem" id="opt-picked">(${opts.length}종)</span></div>
+              <div class="opt-chips" id="opt-chips">
+                ${opts.map((o) => `<button type="button" class="opt-chip" data-code="${esc(o.code)}"><b>${esc(o.code)}</b> ${esc(o.name)}</button>`).join("")}
+              </div>
+              <p class="muted" style="font-size:.8rem;margin-top:6px">실제 컬러는 모니터·조명에 따라 다르게 보일 수 있습니다.</p>
+            </div>` : ""}
             <div style="margin-top:18px;display:flex;align-items:center;gap:14px">
               <span style="font-weight:600">수량</span>
               <div class="qty">
@@ -80,17 +95,24 @@
           <h2>상품 정보 제공 고시</h2>
           <table class="info-table">
             <tr><th>내용물의 용량 또는 중량</th><td>${esc(p.volume)}</td></tr>
-            <tr><th>제품 주요 사양</th><td>모든 피부용</td></tr>
-            <tr><th>사용기한 또는 개봉 후 사용기간</th><td>${esc(info.expiry)}</td></tr>
+            <tr><th>제품 주요 사양</th><td>${esc(pi.spec || "모든 피부용")}</td></tr>
+            <tr><th>사용기한 또는 개봉 후 사용기간</th><td>${esc(pi.expiry)}</td></tr>
             <tr><th>사용방법</th><td>${esc(p.usage)}</td></tr>
-            <tr><th>화장품제조업자 및 화장품책임판매업자</th><td>${esc(info.maker)}</td></tr>
-            <tr><th>제조국</th><td>${esc(info.origin)}</td></tr>
-            <tr><th>화장품법에 따라 기재해야 하는 모든 성분</th><td>${esc(p.ingredients)}</td></tr>
-            <tr><th>기능성 화장품 식약처 심사 필 유무</th><td>${esc(info.functional)}</td></tr>
-            <tr><th>사용할 때의 주의사항</th><td>${(info.caution || []).map((c) => esc(c)).join("<br />")}</td></tr>
+            <tr><th>화장품제조업자 및 화장품책임판매업자</th><td>${esc(pi.maker)}</td></tr>
+            <tr><th>제조국</th><td>${esc(pi.origin)}</td></tr>
+            <tr><th>화장품법에 따라 기재해야 하는 모든 성분</th><td id="ing-cell">${esc(p.ingredients)}</td></tr>
+            <tr><th>기능성 화장품 식약처 심사 필 유무</th><td>${esc(pi.functional)}</td></tr>
+            <tr><th>사용할 때의 주의사항</th><td>${(pi.caution || []).map((c) => esc(c)).join("<br />")}</td></tr>
             <tr><th>품질보증기준</th><td>제품 이상 시 공정거래위원회 고시 소비자분쟁해결기준에 따라 보상합니다.</td></tr>
-            <tr><th>소비자상담 전화번호</th><td>${esc(info.csPhone)}</td></tr>
+            <tr><th>소비자상담 전화번호</th><td>${esc(pi.csPhone)}</td></tr>
           </table>
+          ${opts.length ? `
+          <details class="ing-all">
+            <summary>${esc(optLabel)}별 전성분 전체 보기</summary>
+            <table class="info-table" style="margin-top:10px">
+              ${opts.map((o) => `<tr><th>${esc(o.code)} ${esc(o.name)}</th><td>${esc(ingBy[o.code] || "제품 패키지 표기를 확인해 주세요.")}</td></tr>`).join("")}
+            </table>
+          </details>` : ""}
 
           <h2>배송 · 교환 · 반품 안내</h2>
           <ul>
@@ -109,12 +131,38 @@
         document.getElementById("plus").onclick = () => { qtyEl.value++; clamp(); };
         qtyEl.onchange = clamp;
         showTotal();
+        const msgEl = document.getElementById("cart-msg");
+        const chips = document.getElementById("opt-chips");
+        if (chips) chips.addEventListener("click", (e) => {
+          const b = e.target.closest(".opt-chip");
+          if (!b) return;
+          selected = b.dataset.code;
+          chips.querySelectorAll(".opt-chip").forEach((x) => x.classList.toggle("on", x === b));
+          document.getElementById("opt-picked").textContent = "· " + CK.optionText(p, selected);
+          document.getElementById("ing-cell").textContent =
+            `[${CK.optionText(p, selected)}] ` + (ingBy[selected] || "제품 패키지 표기를 확인해 주세요.");
+          msgEl.className = "form-msg ok"; msgEl.textContent = "";
+        });
+        const needOption = () => {
+          if (opts.length && !selected) {
+            msgEl.className = "form-msg err";
+            const last = optLabel.charCodeAt(optLabel.length - 1);
+            const josa = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 ? "을" : "를";
+            msgEl.textContent = `${optLabel}${josa} 먼저 선택해 주세요.`;
+            chips.scrollIntoView({ block: "center", behavior: "smooth" });
+            return true;
+          }
+          return false;
+        };
         document.getElementById("add-cart").onclick = () => {
-          CK.addToCart(p.id, parseInt(qtyEl.value));
-          document.getElementById("cart-msg").innerHTML = `장바구니에 담았습니다. <a href="cart.html"><u>장바구니 보기 →</u></a>`;
+          if (needOption()) return;
+          CK.addToCart(p.id, parseInt(qtyEl.value), selected || undefined);
+          msgEl.className = "form-msg ok";
+          msgEl.innerHTML = `${selected ? CK.esc(CK.optionText(p, selected)) + " · " : ""}장바구니에 담았습니다. <a href="cart.html"><u>장바구니 보기 →</u></a>`;
         };
         document.getElementById("buy-now").onclick = () => {
-          CK.addToCart(p.id, parseInt(qtyEl.value));
+          if (needOption()) return;
+          CK.addToCart(p.id, parseInt(qtyEl.value), selected || undefined);
           location.href = "cart.html";
         };
       }
