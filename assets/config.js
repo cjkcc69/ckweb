@@ -25,7 +25,7 @@ window.SITE = {
   // ---- 문의 메일 (Web3Forms) ----
   // https://web3forms.com 에서 info@ckapplication.com 으로 발급받은 Access Key
   // (문의 메일 + 새 주문 알림 메일에 사용)
-  web3formsKey: "",
+  web3formsKey: "0a77ee55-f645-4baa-ac91-3b8bacd7c72d",
 
   // 배송비 정책 (supabase/functions/create-order 의 값과 같게 맞추세요)
   shippingFee: 3000,
