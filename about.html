@@ -4,12 +4,33 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>소개 | CK Application</title>
+  <meta name="description" content="CK Application(씨케이어플리케이션)은 새로운 일상을 만드는 컨셉의 제품을 기획하고 브랜드로 완성하는 회사입니다." />
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#2f5bea" />
+  <style>
+    .lead { font-size: 1.15rem; line-height: 1.8; color: var(--text); }
+    .lead + .lead { margin-top: 14px; }
+    .about-intro { display: grid; grid-template-columns: 1.2fr 1fr; gap: 56px; align-items: center; }
+    .about-mark { width: 100%; max-width: 300px; margin-left: auto; }
+    .about-mark img { width: 100%; height: auto; filter: drop-shadow(0 20px 40px rgba(47,91,234,.22)); }
+    .area { display: flex; flex-direction: column; gap: 10px; }
+    .area .tag { align-self: flex-start; }
+    .area .more { margin-top: auto; font-weight: 600; font-size: .92rem; color: var(--primary); }
+    .principle { display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; padding: 22px 0; border-bottom: 1px solid var(--border); }
+    .principle:last-child { border-bottom: 0; }
+    .principle .num { font-size: 1.6rem; font-weight: 800; }
+    .principle h3 { font-size: 1.1rem; margin-bottom: 4px; }
+    .principle p { color: var(--muted); }
+    .company td a { color: var(--primary); }
+    @media (max-width: 860px) {
+      .about-intro { grid-template-columns: 1fr; gap: 32px; }
+      .about-mark { max-width: 180px; margin: 0 auto; }
+    }
+  </style>
 </head>
 <body data-page="about">
   <header id="site-header"></header>
@@ -18,21 +39,65 @@
     <div class="page-head">
       <div class="container">
         <h1>CK Application 소개</h1>
-        <p>일상 업무를 더 효율적으로, 그리고 더 아름답게.</p>
+        <p>새로운 일상을 만드는 컨셉, 브랜드로 완성합니다.</p>
       </div>
     </div>
 
     <section>
-      <div class="container two-col">
+      <div class="container about-intro">
         <div>
-          <h2 style="font-size:1.6rem;margin-bottom:14px">우리가 만드는 것</h2>
-          <p class="muted" style="margin-bottom:12px">CK Application은 일상 업무를 더 효율적으로 만들기 위해 시작된 프로젝트입니다.</p>
-          <p class="muted" style="margin-bottom:12px">태양광·건설 현장을 위한 <a href="apps.html#sunnycompass"><u>써니 나침반</u></a>, AI 회의록 앱 <a href="apps.html#talktominute"><u>톡투미닛</u></a>을 만들고 있으며, 엄선한 화장품을 소개하는 CK 코스메틱 몰도 함께 운영합니다.</p>
+          <p class="lead"><b>CK Application(씨케이어플리케이션)</b>은 <span class="grad" style="font-weight:700">새로운 일상을 만드는 컨셉</span>의 제품을 기획하고, 이름과 디자인, 이야기를 입혀 하나의 브랜드로 완성하는 회사입니다.</p>
+          <p class="lead">일을 덜어 주는 AI 디지털 제품부터 매일의 루틴을 가꾸는 뷰티 제품까지, 카테고리에 얽매이지 않고 사람들의 하루를 조금 더 편하고 즐겁게 바꾸는 제품을 만듭니다.</p>
         </div>
-        <div class="stats">
-          <div class="stat"><strong>24/7</strong><span>언제든 이용</span></div>
-          <div class="stat"><strong>100%</strong><span>웹 기반</span></div>
-          <div class="stat"><strong>0원</strong><span>시작 비용</span></div>
+        <div class="about-mark"><img src="assets/brand/icon-512.png" alt="CK Application 심볼" width="512" height="512" /></div>
+      </div>
+    </section>
+
+    <section class="soft">
+      <div class="container">
+        <div class="section-title">
+          <h2>우리가 만드는 것</h2>
+          <p>하나의 컨셉에서 시작해, 각자의 브랜드로 자랍니다.</p>
+        </div>
+        <div class="grid">
+          <a class="card area" href="apps.html">
+            <div class="icon">🤖</div>
+            <h3>AI 디지털 제품</h3>
+            <p>현장과 사무실의 반복 업무를 덜어 주는 앱. 태양광·건설 현장용 <b>써니 나침반</b>, AI 회의록 앱 <b>톡투미닛</b>을 준비하고 있습니다.</p>
+            <span class="more">앱 보기 →</span>
+          </a>
+          <a class="card area" href="shop.html">
+            <div class="icon">💄</div>
+            <h3>뷰티 · 코스메틱</h3>
+            <p>매일 쓰기 좋은 기본에 충실한 코스메틱 신규 브랜드. CK 코스메틱 몰에서 가장 먼저 선보입니다.</p>
+            <span class="more">코스메틱 몰 →</span>
+          </a>
+          <a class="card area" href="brand-launch.html">
+            <div class="icon">✨</div>
+            <h3>다음 컨셉</h3>
+            <p>라이프스타일 등 새로운 일상을 만드는 다음 제품을 기획하고 있습니다. 함께 만들 파트너도 찾고 있어요.</p>
+            <span class="more">브랜드 런칭 →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container" style="max-width:820px">
+        <div class="section-title">
+          <h2>일하는 방식</h2>
+        </div>
+        <div class="principle">
+          <span class="num grad">01</span>
+          <div><h3>일상에서 시작합니다</h3><p>거창한 기술보다, 사람들이 매일 겪는 작은 불편과 바람에서 제품의 컨셉을 찾습니다.</p></div>
+        </div>
+        <div class="principle">
+          <span class="num grad">02</span>
+          <div><h3>컨셉을 브랜드로 완성합니다</h3><p>기획에서 끝내지 않고 이름, 디자인, 이야기, 판매까지 하나의 브랜드 경험으로 만듭니다.</p></div>
+        </div>
+        <div class="principle">
+          <span class="num grad">03</span>
+          <div><h3>작게 시작해 오래 다듬습니다</h3><p>빠르게 선보이고, 사용하는 분들의 목소리로 꾸준히 개선합니다.</p></div>
         </div>
       </div>
     </section>
@@ -43,11 +108,30 @@
           <h2>걸어온 길</h2>
         </div>
         <ul class="timeline">
-          <li><strong>2026</strong><span class="muted">CK Application 서비스 시작</span></li>
-          <li><strong>2026</strong><span class="muted">써니 나침반 · 톡투미닛 Google Play 출시 준비</span></li>
-          <li><strong>2026</strong><span class="muted">CK 코스메틱 몰 오픈</span></li>
-          <li><strong>다음 목표</strong><span class="muted">앱 기능 확장 및 신규 앱 출시</span></li>
+          <li><strong>2023</strong><span class="muted">씨케이어플리케이션 사업 시작</span></li>
+          <li><strong>2026</strong><span class="muted">AI 앱 써니 나침반 · 톡투미닛 Google Play 출시 준비</span></li>
+          <li><strong>2026</strong><span class="muted">CK 코스메틱 몰 오픈, 코스메틱 신규 브랜드 런칭 준비</span></li>
+          <li><strong>다음 목표</strong><span class="muted">라이프스타일 등 새로운 컨셉 제품 브랜딩</span></li>
         </ul>
+      </div>
+    </section>
+
+    <section>
+      <div class="container" style="max-width:820px">
+        <div class="section-title">
+          <h2>회사 정보</h2>
+        </div>
+        <table class="info-table company">
+          <tr><th>회사명</th><td id="c-name"></td></tr>
+          <tr><th>대표</th><td id="c-ceo"></td></tr>
+          <tr><th>사업자등록번호</th><td id="c-reg"></td></tr>
+          <tr><th>주소</th><td id="c-addr"></td></tr>
+          <tr><th>연락처</th><td><span id="c-tel"></span> · <a id="c-mail"></a></td></tr>
+        </table>
+        <div class="btns" style="justify-content:center;margin-top:32px">
+          <a href="contact.html?type=launch" class="btn btn-primary">협업 · 제휴 문의</a>
+          <a href="brand-launch.html" class="btn btn-ghost">브랜드 런칭 보기 →</a>
+        </div>
       </div>
     </section>
   </main>
@@ -57,5 +141,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/products.js"></script>
   <script src="assets/common.js"></script>
+  <script>
+    const b = SITE.business;
+    document.getElementById("c-name").textContent = `${b.company} (CK Application)`;
+    document.getElementById("c-ceo").textContent = b.ceo;
+    document.getElementById("c-reg").textContent = b.regNo;
+    document.getElementById("c-addr").textContent = b.address;
+    document.getElementById("c-tel").textContent = b.phone;
+    const m = document.getElementById("c-mail"); m.textContent = SITE.email; m.href = "mailto:" + SITE.email;
+  </script>
 </body>
 </html>
