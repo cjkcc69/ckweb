@@ -41,10 +41,12 @@
     document.getElementById("ship-policy").textContent =
       `${CK.won(SITE.freeShippingOver)} 이상 구매 시 무료배송 (기본 배송비 ${CK.won(SITE.shippingFee)})`;
 
-    let cats = ["전체"];
+    // 몰 상단 탭 (필요하면 이 목록만 고치세요)
+    const cats = ["전체", "메이크업", "스킨케어"];
     const filters = document.getElementById("filters");
     const list = document.getElementById("product-list");
     let current = new URLSearchParams(location.search).get("cat") || "전체";
+    if (!cats.includes(current)) current = "전체";
 
     function draw() {
       filters.innerHTML = cats.map((c) =>
@@ -59,7 +61,6 @@
       draw();
     });
     CK.loadProducts().then((all) => {
-      cats = ["전체", ...new Set(all.map((p) => p.category))];
       draw();
     });
   </script>

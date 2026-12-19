@@ -24,7 +24,7 @@
    - `Project URL` → `supabaseUrl`
    - `anon public` (또는 `publishable`) 키 → `supabaseAnonKey`
 3. **SQL Editor → New query** 에 `supabase/schema.sql` 내용을 전부 붙여 넣고 **Run**
-   - 상품·회원·주문 테이블과 보안 규칙(RLS), 예시 상품 6개가 만들어집니다.
+   - 상품·회원·주문 테이블과 보안 규칙(RLS), 판매 상품(잉크 무드 글로이 틴트)이 만들어집니다.
 4. **Authentication → URL Configuration**
    - Site URL: `https://ckapplication.com`
    - Redirect URLs 에 추가: `https://ckapplication.com/**`, `https://www.ckapplication.com/**`
@@ -132,7 +132,7 @@ git push
 | 회원 목록 | Supabase → **Authentication → Users**, 상세 정보는 Table Editor → profiles |
 | 배송비 변경 | `assets/config.js` 와 `supabase/functions/create-order/index.ts` **두 곳 모두** 수정 |
 
-`assets/products.js` 는 이제 **Supabase 연결 전 미리보기용 예시**입니다. 연결 후에는 상품을 Supabase에서 관리합니다.
+Supabase 연결 전에는 `assets/products-ink-mood.js` 같은 상품 파일의 내용이 몰에 표시됩니다. 연결 후에는 상품을 Supabase에서 관리합니다.
 상품 상세의 "상품정보 제공 고시" 공통 항목(사용기한, 제조업자, 주의사항 등)은 `assets/products.js` 의 `PRODUCT_COMMON_INFO` 에서 고칩니다.
 
 ## 법적으로 확인할 것

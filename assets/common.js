@@ -81,7 +81,12 @@
           console.warn("상품을 DB에서 불러오지 못해 예시 상품을 표시합니다.", error);
         }
       }
-      return window.PRODUCTS || [];
+      // 판매가 끝난(목록에 없는) 상품은 장바구니에서 정리
+      const list = window.PRODUCTS || [];
+      const cart = getCart();
+      const kept = cart.filter((i) => list.some((p) => p.id === i.id));
+      if (kept.length !== cart.length) saveCart(kept);
+      return list;
     })();
     return productsLoaded;
   }
@@ -247,5 +252,6 @@
   renderFooter();
   updateCartCount();
   updateAuthLink();
+  loadProducts();
   if (sb) sb.auth.onAuthStateChange(() => updateAuthLink());
 })();
