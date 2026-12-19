@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     const ids = [...new Set([...merged.values()].map((m) => m.id))];
 
     const { data: products, error: pErr } = await admin
-      .from("products").select("id,brand,name,volume,price,sale_price,stock,is_active,options,option_label")
+      .from("products").select("id,brand,name,volume,price,sale_price,stock,is_active,options,option_label,seller_id")
       .in("id", ids);
     if (pErr) throw pErr;
 
@@ -104,11 +104,14 @@ Deno.serve(async (req) => {
       const price = p.sale_price ?? p.price;
       subtotal += price * m.qty;
       const name = p.brand ? `[${p.brand}] ${p.name}` : p.name;
-      lines.push(optionText ? { id: p.id, name, volume: p.volume, option: optionText, price, qty: m.qty } : { id: p.id, name, volume: p.volume, price, qty: m.qty });
+      const line: Record<string, unknown> = { id: p.id, name, volume: p.volume, price, qty: m.qty };
+      if (optionText) line.option = optionText;
+      if (p.seller_id) line.seller_id = p.seller_id; // 입점 판매자 상품 → 정산·판매자 주문 조회에 사용
+      lines.push(line);
     }
     const shipping_fee = subtotal >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;
     const total = subtotal + shipping_fee;
-    const first = lines[0].name + (lines[0].option ? ` ${lines[0].option}` : "");
+    const first = String(lines[0].name) + (lines[0].option ? ` ${lines[0].option}` : "");
     const orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건` : first).slice(0, 100);
 
     let orderNo = "";

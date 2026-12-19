@@ -65,6 +65,7 @@
             <div class="btns" style="margin-top:18px">
               ${user.app_metadata?.provider === "email" ? `<a class="btn btn-ghost btn-sm" href="reset-password.html">비밀번호 변경</a>` : ""}
               <button class="btn btn-ghost btn-sm" id="logout">로그아웃</button>
+              <span id="role-links"></span>
             </div>
             <p style="margin-top:22px;font-size:.82rem"><a href="#" id="withdraw" class="muted"><u>회원 탈퇴</u></a></p>
           </div>
@@ -87,6 +88,13 @@
         });
         m.className = error ? "form-msg err" : "form-msg ok";
         m.textContent = error ? "저장하지 못했습니다." : "저장되었습니다.";
+      });
+      // 판매자 · 관리자 바로가기
+      Promise.all([CK.isAdmin(), CK.getSeller()]).then(([admin, seller]) => {
+        const links = [];
+        if (admin) links.push(`<a class="btn btn-primary btn-sm" href="admin.html">관리자 페이지</a>`);
+        links.push(seller ? `<a class="btn btn-accent btn-sm" href="seller.html">판매자 센터</a>` : `<a class="btn btn-ghost btn-sm" href="seller-signup.html">판매자 입점 신청</a>`);
+        document.getElementById("role-links").innerHTML = links.join(" ");
       });
       document.getElementById("logout").addEventListener("click", async () => {
         await CK.sb.auth.signOut();

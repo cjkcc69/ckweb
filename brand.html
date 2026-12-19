@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>브랜드 | CK Application</title>
+  <meta name="description" content="CK Application이 런칭하는 새로운 컨셉의 브랜드" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#2f5bea" />
+  <style>
+    :root { --bp: #2f5bea; --ba: #e4577e; }
+    .b-preview { background: #1b2333; color: #fff; text-align: center; padding: 10px; font-size: .9rem; }
+    .b-hero { position: relative; overflow: hidden; color: #fff; background: linear-gradient(130deg, var(--bp), var(--ba)); }
+    .b-hero::before { content: ""; position: absolute; inset: -40% -10% auto auto; width: 70vw; height: 70vw; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0) 60%); }
+    .b-hero .container { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; min-height: 560px; padding-top: 64px; padding-bottom: 64px; }
+    .b-eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: .8rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; background: rgba(255,255,255,.18); padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(4px); }
+    .b-logo { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.18); margin-bottom: 18px; }
+    .b-hero h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); line-height: 1.08; letter-spacing: -0.04em; margin: 18px 0 16px; text-shadow: 0 6px 30px rgba(0,0,0,.15); }
+    .b-hero p.b-tagline { font-size: clamp(1.05rem, 2vw, 1.3rem); opacity: .95; max-width: 540px; }
+    .b-hero .btns { margin-top: 30px; }
+    .b-btn-w { background: #fff; color: var(--bp); }
+    .b-btn-w:hover { background: #f3f5ff; }
+    .b-btn-o { border: 1.5px solid rgba(255,255,255,.7); color: #fff; background: transparent; }
+    .b-btn-o:hover { background: rgba(255,255,255,.12); }
+    .b-visual { position: relative; }
+    .b-visual img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 28px; box-shadow: 0 30px 80px rgba(0,0,0,.28); transform: rotate(2deg); }
+    .b-visual .float { position: absolute; left: -24px; bottom: 32px; background: #fff; color: var(--text); border-radius: 16px; padding: 14px 18px; box-shadow: 0 16px 40px rgba(0,0,0,.18); font-weight: 700; max-width: 240px; }
+    .b-visual .float small { display: block; color: var(--muted); font-weight: 500; }
+    .b-hl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: -56px; position: relative; z-index: 2; }
+    .b-hl .h { background: #fff; border-radius: 18px; padding: 24px; box-shadow: 0 18px 50px rgba(27,35,51,.10); }
+    .b-hl .h .ic { font-size: 1.8rem; margin-bottom: 10px; }
+    .b-hl .h h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .b-hl .h p { color: var(--muted); font-size: .93rem; }
+    .b-story { text-align: center; max-width: 780px; margin: 0 auto; }
+    .b-story .q { font-size: clamp(1.25rem, 2.6vw, 1.75rem); line-height: 1.6; font-weight: 600; letter-spacing: -0.02em; white-space: pre-line; }
+    .b-story .q::before { content: "“"; display: block; font-size: 4rem; line-height: 1; color: var(--ba); margin-bottom: -10px; }
+    .b-sec { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin-bottom: 72px; }
+    .b-sec:nth-child(even) .b-sec-img { order: 2; }
+    .b-sec-img img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 24px; }
+    .b-sec h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.03em; margin-bottom: 14px; }
+    .b-sec h2 .n { display: block; font-size: .9rem; color: var(--ba); letter-spacing: .1em; margin-bottom: 6px; }
+    .b-sec p { color: var(--muted); font-size: 1.05rem; line-height: 1.85; white-space: pre-line; }
+    .b-gal { columns: 3 240px; column-gap: 14px; }
+    .b-gal img { width: 100%; border-radius: 16px; margin-bottom: 14px; break-inside: avoid; cursor: zoom-in; transition: transform .2s; }
+    .b-gal img:hover { transform: scale(1.015); }
+    .b-cta { border-radius: 28px; padding: 56px 40px; text-align: center; color: #fff; background: linear-gradient(130deg, var(--bp), var(--ba)); }
+    .b-cta h2 { font-size: clamp(1.6rem, 3.4vw, 2.4rem); margin-bottom: 10px; letter-spacing: -0.03em; }
+    .b-cta .btns { justify-content: center; margin-top: 22px; }
+    .b-seller { font-size: .85rem; color: var(--muted); text-align: center; margin-top: 18px; }
+    .lightbox { position: fixed; inset: 0; background: rgba(10,12,20,.9); display: none; place-items: center; z-index: 100; padding: 20px; cursor: zoom-out; }
+    .lightbox.on { display: grid; }
+    .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+    @media (max-width: 860px) {
+      .b-hero .container { grid-template-columns: 1fr; min-height: 0; gap: 32px; }
+      .b-visual img { transform: none; aspect-ratio: 1/1; }
+      .b-visual .float { left: 12px; bottom: 12px; }
+      .b-sec { grid-template-columns: 1fr; gap: 20px; margin-bottom: 48px; }
+      .b-sec:nth-child(even) .b-sec-img { order: 0; }
+      .b-hl { margin-top: 24px; }
+      .b-cta { padding: 40px 22px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+  </style>
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main id="root"><div class="container"><p class="empty">브랜드를 불러오는 중…</p></div></main>
+  <div class="lightbox" id="lb"><img alt="" /></div>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/shop.js"></script>
+  <script>
+    const { esc } = CK;
+    const root = document.getElementById("root");
+    const slug = new URLSearchParams(location.search).get("b") || "";
+    const safeColor = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
+    const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+
+    async function main() {
+      if (!CK.configured) { root.innerHTML = `<div class="container">${CK.setupNotice("브랜드 페이지")}</div>`; return; }
+      const { data: b } = await CK.sb.from("brands").select("*").eq("slug", slug).maybeSingle();
+      if (!b) {
+        root.innerHTML = `<div class="container empty"><p>브랜드를 찾을 수 없습니다.</p><p style="margin-top:16px"><a class="btn btn-ghost" href="brand-launch.html">브랜드 런칭 보기</a></p></div>`;
+        return;
+      }
+      const all = await CK.loadProducts();
+      const products = all.filter((p) => p.brandSlug === b.slug);
+      renderBrand(b, products);
+    }
+
+    function renderBrand(b, products) {
+      const t = b.theme || {};
+      document.documentElement.style.setProperty("--bp", safeColor(t.primary, "#2f5bea"));
+      document.documentElement.style.setProperty("--ba", safeColor(t.accent, "#e4577e"));
+      document.title = `${b.name} | CK Application 브랜드`;
+      document.querySelector('meta[name="description"]').setAttribute("content", `${b.name} - ${b.tagline || "CK Application이 런칭하는 브랜드"}`);
+      const links = (b.links || []).filter((l) => safeUrl(l.url));
+      const hl = b.highlights || [], secs = b.sections || [], gal = (b.gallery || []).filter(safeUrl);
+
+      root.innerHTML = `
+        ${b.is_published ? "" : `<div class="b-preview">👀 미리보기 — 아직 공개되지 않은 브랜드 페이지입니다.</div>`}
+        <section class="b-hero" style="padding:0">
+          <div class="container">
+            <div>
+              ${safeUrl(b.logo_image) ? `<img class="b-logo" src="${esc(b.logo_image)}" alt="${esc(b.name)} 로고" />` : ""}
+              <span class="b-eyebrow">✦ NEW BRAND${b.category ? ` · ${esc(b.category)}` : ""}</span>
+              <h1>${esc(b.name)}</h1>
+              ${b.tagline ? `<p class="b-tagline">${esc(b.tagline)}</p>` : ""}
+              <div class="btns">
+                ${products.length ? `<a href="#products" class="btn b-btn-w">제품 보러 가기</a>` : ""}
+                ${links[0] ? `<a href="${esc(links[0].url)}" target="_blank" rel="noopener" class="btn b-btn-o">${esc(links[0].label || "공식 채널")} ↗</a>` : ""}
+                <button type="button" class="btn b-btn-o" id="share">공유하기</button>
+              </div>
+            </div>
+            ${safeUrl(b.hero_image) ? `
+            <div class="b-visual">
+              <img src="${esc(b.hero_image)}" alt="${esc(b.name)}" />
+              ${products[0] ? `<div class="float">${esc(products[0].name)}<small>CK쇼핑몰에서 판매 중</small></div>` : `<div class="float">Launching<small>CK Application 브랜드 런칭</small></div>`}
+            </div>` : ""}
+          </div>
+        </section>
+
+        ${hl.length ? `
+        <div class="container"><div class="b-hl">
+          ${hl.map((h) => `<div class="h reveal"><div class="ic">${esc(h.icon || "✨")}</div><h3>${esc(h.title)}</h3>${h.text ? `<p>${esc(h.text)}</p>` : ""}</div>`).join("")}
+        </div></div>` : ""}
+
+        ${b.intro ? `<section><div class="container b-story reveal"><p class="q">${esc(b.intro)}</p><p class="muted" style="margin-top:16px">— ${esc(b.name)}</p></div></section>` : ""}
+
+        ${secs.length ? `<section style="padding-top:0"><div class="container">
+          ${secs.map((s, i) => `
+            <div class="b-sec reveal">
+              ${safeUrl(s.image) ? `<div class="b-sec-img"><img src="${esc(s.image)}" alt="" loading="lazy" /></div>` : "<div></div>"}
+              <div><h2><span class="n">POINT ${String(i + 1).padStart(2, "0")}</span>${esc(s.title)}</h2><p>${esc(s.body || "")}</p></div>
+            </div>`).join("")}
+        </div></section>` : ""}
+
+        ${gal.length ? `<section class="soft"><div class="container">
+          <div class="section-title"><h2>Gallery</h2></div>
+          <div class="b-gal">${gal.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" class="reveal" />`).join("")}</div>
+        </div></section>` : ""}
+
+        ${products.length ? `<section id="products"><div class="container">
+          <div class="section-title"><h2>${esc(b.name)} 제품</h2><p>CK쇼핑몰에서 바로 만나 보세요.</p></div>
+          <div class="products" id="bp"></div>
+        </div></section>` : ""}
+
+        <section style="padding-top:${products.length ? 0 : 72}px"><div class="container">
+          <div class="b-cta reveal">
+            <h2>${esc(b.name)}의 새로운 일상을 만나 보세요</h2>
+            <p style="opacity:.92">CK Application이 함께 런칭한 브랜드입니다.</p>
+            <div class="btns">
+              ${products.length ? `<a href="#products" class="btn b-btn-w">제품 보기</a>` : ""}
+              ${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" class="btn b-btn-o">${esc(l.label || "바로가기")} ↗</a>`).join("")}
+            </div>
+          </div>
+          <p class="b-seller">이 브랜드도 함께하고 싶다면 · <a href="seller-signup.html"><u>판매자 입점 신청</u></a></p>
+        </div></section>`;
+
+      if (products.length) renderProductGrid(document.getElementById("bp"), products);
+      document.getElementById("share").onclick = async () => {
+        const data = { title: document.title, text: b.tagline || b.name, url: location.href };
+        try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(location.href); alert("링크를 복사했습니다."); } } catch (e) {}
+      };
+      const lb = document.getElementById("lb");
+      root.querySelectorAll(".b-gal img").forEach((img) => (img.onclick = () => { lb.querySelector("img").src = img.src; lb.classList.add("on"); }));
+      lb.onclick = () => lb.classList.remove("on");
+      const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 }) : null;
+      root.querySelectorAll(".reveal").forEach((el) => (io ? io.observe(el) : el.classList.add("in")));
+    }
+
+    main();
+  </script>
+</body>
+</html>

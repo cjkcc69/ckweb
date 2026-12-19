@@ -77,6 +77,7 @@
             optionLabel: p.option_label || "옵션", options: p.options || [],
             ingredientsByOption: p.ingredients_by_option || {}, info: p.info || {},
             notice: p.notice || [],
+            sellerId: p.seller_id || null, brandSlug: p.brand_slug || null, sellerInfo: p.seller_info || {},
           }));
         } else {
           console.warn("상품을 DB에서 불러오지 못해 예시 상품을 표시합니다.", error);
@@ -201,6 +202,8 @@
             <a href="privacy.html"><b>개인정보처리방침</b></a>
             <a href="order-lookup.html">비회원 주문조회</a>
             <a href="contact.html">고객문의</a>
+            <a href="seller-signup.html"><b>판매자 입점 신청</b></a>
+            <a href="seller.html">판매자 센터</a>
           </div>
         </div>
         <div style="margin-bottom:10px">
@@ -209,6 +212,7 @@
         <div class="biz">
           상호: ${esc(b.company)} · 대표: ${esc(b.ceo)} · 사업자등록번호: ${esc(b.regNo)} · 통신판매업신고: ${esc(b.mailOrderNo)}<br />
           주소: ${esc(b.address)} · 전화: ${esc(b.phone)} · 이메일: ${esc(S.email)}<br />
+          <span style="display:block;margin-top:6px">CK쇼핑몰의 입점 판매자 상품에 대해 ${esc(b.company)}는 통신판매중개자로서 거래 당사자가 아니며, 해당 상품의 정보와 거래에 관한 의무와 책임은 각 판매자에게 있습니다.</span>
           © ${new Date().getFullYear()} ${esc(S.name)}. All rights reserved.
         </div>
       </div>`;
@@ -238,6 +242,46 @@
     createdAt: r.created_at, trackingNo: r.tracking_no,
   });
 
+  /* ---------- 판매자 · 관리자 ---------- */
+  const SELLER_STATUS = { pending: "승인 대기", approved: "승인 완료", rejected: "반려", suspended: "활동 정지" };
+  const SUB_STATUS = { submitted: "접수", reviewing: "검토 중", in_production: "브랜드 페이지 제작 중", published: "공개", rejected: "반려" };
+  async function isAdmin() {
+    const u = await getUser();
+    if (!u) return false;
+    const { data } = await sb.from("admins").select("user_id").eq("user_id", u.id).maybeSingle();
+    return !!data;
+  }
+  async function getSeller() {
+    const u = await getUser();
+    if (!u) return null;
+    const { data } = await sb.from("sellers").select("*").eq("user_id", u.id).maybeSingle();
+    return data;
+  }
+  // 사진 업로드: 긴 변 1600px 로 줄여 JPEG 로 저장 → 공개 URL 반환
+  async function resizeImage(file, max = 1600) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file; // gif 등은 그대로
+    const bmp = await createImageBitmap(file).catch(() => null);
+    if (!bmp) return file;
+    const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.86));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  }
+  async function uploadImage(file) {
+    if (!sb) throw new Error("저장소(Supabase)가 아직 설정되지 않았습니다.");
+    const u = await getUser();
+    if (!u) throw new Error("로그인이 필요합니다.");
+    const f = await resizeImage(file);
+    if (f.size > 5 * 1024 * 1024) throw new Error(`'${file.name}' 파일이 5MB를 넘습니다.`);
+    const ext = (f.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const path = `${u.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await sb.storage.from("brand-media").upload(path, f, { contentType: f.type, upsert: false });
+    if (error) throw new Error("사진을 올리지 못했습니다: " + error.message);
+    return sb.storage.from("brand-media").getPublicUrl(path).data.publicUrl;
+  }
+
   function setupNotice(what) {
     return `<div class="notice" style="margin:32px 0">⚠ ${esc(what)} 기능은 아직 준비 중입니다. (사이트 관리자: SHOP-SETUP.md 의 설정을 완료해 주세요)</div>`;
   }
@@ -247,6 +291,7 @@
     sb, configured, getUser, fn, loadProducts,
     getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount,
     sendForm, orderHtml, fromRow, setupNotice, updateAuthLink,
+    SELLER_STATUS, SUB_STATUS, isAdmin, getSeller, uploadImage,
   };
 
   renderHeader();

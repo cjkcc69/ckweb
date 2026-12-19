@@ -121,3 +121,227 @@ values
 on conflict (id) do nothing;
 -- 카테고리 개편(메이크업 → 뷰티) 반영
 update public.products set category = '뷰티' where category in ('메이크업', '스킨케어', '클렌징', '바디/핸드');
+
+-- =========================================================
+-- 6) 관리자 · 판매자(브랜드 파트너) · 브랜드 런칭
+--    관리자 지정: insert into public.admins (user_id)
+--                select id from auth.users where email = '관리자이메일';
+-- =========================================================
+create table if not exists public.admins (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.admins enable row level security;
+drop policy if exists "본인 관리자 여부 확인" on public.admins;
+create policy "본인 관리자 여부 확인" on public.admins for select using (auth.uid() = user_id);
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+-- 판매자 -------------------------------------------------
+create table if not exists public.sellers (
+  user_id          uuid primary key references auth.users (id) on delete cascade,
+  company          text not null,                 -- 상호
+  ceo              text not null,                 -- 대표자
+  biz_no           text not null,                 -- 사업자등록번호
+  mail_order_no    text not null default '',      -- 통신판매업 신고번호
+  manager_name     text not null,                 -- 담당자
+  phone            text not null,
+  email            text not null,
+  address          text not null default '',
+  homepage         text not null default '',      -- 홈페이지/스마트스토어 등
+  category         text not null default '',      -- 주력 카테고리
+  intro            text not null default '',      -- 회사·브랜드 소개
+  bank_name        text not null default '',      -- 정산 계좌
+  bank_account     text not null default '',
+  bank_holder      text not null default '',
+  commission_rate  numeric(5,2) not null default 15.00,   -- 판매 수수료(%) — 관리자만 변경
+  status           text not null default 'pending'
+                   check (status in ('pending','approved','rejected','suspended')),
+  reject_reason    text not null default '',      -- 판매자에게 보이는 사유
+  admin_memo       text not null default '',      -- 관리자 전용 메모
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  approved_at      timestamptz
+);
+alter table public.sellers enable row level security;
+drop policy if exists "판매자 본인 조회" on public.sellers;
+drop policy if exists "판매자 본인 신청" on public.sellers;
+drop policy if exists "판매자 본인 수정" on public.sellers;
+drop policy if exists "관리자 판매자 관리" on public.sellers;
+create policy "판매자 본인 조회" on public.sellers for select using (auth.uid() = user_id);
+create policy "판매자 본인 신청" on public.sellers for insert with check (auth.uid() = user_id);
+create policy "판매자 본인 수정" on public.sellers for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "관리자 판매자 관리" on public.sellers for all using (public.is_admin()) with check (public.is_admin());
+
+-- 판매자는 승인 상태·수수료·메모를 바꿀 수 없음 (반려 후 정보 수정 시 자동 재심사)
+create or replace function public.protect_seller_fields()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_at := now();
+  if public.is_admin() then
+    if new.status = 'approved' and (tg_op = 'INSERT' or old.status <> 'approved') then new.approved_at := now(); end if;
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.status := 'pending'; new.commission_rate := 15.00; new.reject_reason := ''; new.admin_memo := ''; new.approved_at := null;
+  else
+    new.commission_rate := old.commission_rate; new.admin_memo := old.admin_memo; new.approved_at := old.approved_at;
+    new.status := case when old.status = 'rejected' then 'pending' else old.status end;
+    new.reject_reason := case when old.status = 'rejected' then '' else old.reject_reason end;
+  end if;
+  return new;
+end $$;
+drop trigger if exists sellers_protect on public.sellers;
+create trigger sellers_protect before insert or update on public.sellers
+  for each row execute function public.protect_seller_fields();
+
+create or replace function public.is_approved_seller()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.sellers where user_id = auth.uid() and status = 'approved');
+$$;
+
+-- 브랜드 런칭 신청 -----------------------------------------
+create table if not exists public.brand_submissions (
+  id            uuid primary key default gen_random_uuid(),
+  seller_id     uuid not null references public.sellers (user_id) on delete cascade,
+  brand_name    text not null,
+  product_name  text not null,
+  category      text not null default '',
+  price         integer check (price is null or price >= 0),
+  summary       text not null default '',          -- 한 줄 소개
+  description   text not null default '',          -- 제품 설명
+  photos        jsonb not null default '[]'::jsonb, -- 업로드한 사진 URL 목록
+  links         jsonb not null default '[]'::jsonb, -- [{"label":"스마트스토어","url":"https://..."}]
+  want_sale     boolean not null default true,      -- CK쇼핑몰 입점 판매 희망
+  status        text not null default 'submitted'
+                check (status in ('submitted','reviewing','in_production','published','rejected')),
+  feedback      text not null default '',          -- 판매자에게 보이는 안내
+  admin_memo    text not null default '',          -- 관리자 전용 메모
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists brand_submissions_seller_idx on public.brand_submissions (seller_id, created_at desc);
+alter table public.brand_submissions enable row level security;
+drop policy if exists "판매자 본인 신청 조회" on public.brand_submissions;
+drop policy if exists "승인 판매자 신청 등록" on public.brand_submissions;
+drop policy if exists "접수 상태에서만 수정" on public.brand_submissions;
+drop policy if exists "접수 상태에서만 삭제" on public.brand_submissions;
+drop policy if exists "관리자 신청 관리" on public.brand_submissions;
+create policy "판매자 본인 신청 조회" on public.brand_submissions for select using (auth.uid() = seller_id);
+create policy "승인 판매자 신청 등록" on public.brand_submissions for insert
+  with check (auth.uid() = seller_id and public.is_approved_seller());
+create policy "접수 상태에서만 수정" on public.brand_submissions for update
+  using (auth.uid() = seller_id and status = 'submitted') with check (auth.uid() = seller_id);
+create policy "접수 상태에서만 삭제" on public.brand_submissions for delete
+  using (auth.uid() = seller_id and status = 'submitted');
+create policy "관리자 신청 관리" on public.brand_submissions for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.protect_submission_fields()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_at := now();
+  if public.is_admin() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.status := 'submitted'; new.feedback := ''; new.admin_memo := '';
+  else
+    new.status := old.status; new.feedback := old.feedback; new.admin_memo := old.admin_memo; new.seller_id := old.seller_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists submissions_protect on public.brand_submissions;
+create trigger submissions_protect before insert or update on public.brand_submissions
+  for each row execute function public.protect_submission_fields();
+
+-- 브랜드 소개 페이지 (관리자가 꾸며서 공개) ------------------
+create table if not exists public.brands (
+  slug           text primary key check (slug ~ '^[a-z0-9][a-z0-9-]{1,39}$'),  -- 주소: brand.html?b=slug
+  submission_id  uuid references public.brand_submissions (id) on delete set null,
+  seller_id      uuid references public.sellers (user_id) on delete set null,
+  name           text not null,
+  category       text not null default '',
+  tagline        text not null default '',          -- 큰 제목 아래 한 줄
+  intro          text not null default '',          -- 브랜드 이야기
+  theme          jsonb not null default '{"primary":"#2f5bea","accent":"#e4577e"}'::jsonb,
+  hero_image     text not null default '',
+  logo_image     text not null default '',
+  highlights     jsonb not null default '[]'::jsonb, -- [{"icon":"✨","title":"..","text":".."}]
+  sections       jsonb not null default '[]'::jsonb, -- [{"title":"..","body":"..","image":"url"}]
+  gallery        jsonb not null default '[]'::jsonb, -- ["url", ...]
+  links          jsonb not null default '[]'::jsonb, -- [{"label":"..","url":".."}]
+  is_published   boolean not null default false,
+  published_at   timestamptz,
+  sort_order     integer not null default 0,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+alter table public.brands enable row level security;
+drop policy if exists "공개 브랜드 조회" on public.brands;
+drop policy if exists "판매자 본인 브랜드 미리보기" on public.brands;
+drop policy if exists "관리자 브랜드 관리" on public.brands;
+create policy "공개 브랜드 조회" on public.brands for select using (is_published);
+create policy "판매자 본인 브랜드 미리보기" on public.brands for select using (auth.uid() = seller_id);
+create policy "관리자 브랜드 관리" on public.brands for all using (public.is_admin()) with check (public.is_admin());
+
+-- 상품: 입점 판매자 연결 ------------------------------------
+alter table public.products add column if not exists seller_id uuid references public.sellers (user_id) on delete set null;
+alter table public.products add column if not exists brand_slug text references public.brands (slug) on delete set null;
+alter table public.products add column if not exists seller_info jsonb not null default '{}'::jsonb; -- 상품 화면에 표시할 판매자 정보
+drop policy if exists "관리자 상품 관리" on public.products;
+create policy "관리자 상품 관리" on public.products for all using (public.is_admin()) with check (public.is_admin());
+
+-- 주문: 관리자 조회·처리 ------------------------------------
+drop policy if exists "관리자 주문 관리" on public.orders;
+create policy "관리자 주문 관리" on public.orders for all using (public.is_admin()) with check (public.is_admin());
+
+-- 판매자: 내 상품이 포함된 결제 완료 주문 (배송에 필요한 정보만)
+create or replace function public.seller_sales()
+returns table (order_no text, status text, paid_at timestamptz, item jsonb,
+               receiver_name text, receiver_phone text, zipcode text, address text, memo text, tracking_no text)
+language sql stable security definer set search_path = public as $$
+  select o.order_no, o.status, o.paid_at, it, o.receiver_name, o.receiver_phone, o.zipcode, o.address, o.memo, o.tracking_no
+  from public.orders o, jsonb_array_elements(o.items) it
+  where it->>'seller_id' = auth.uid()::text and o.status in ('paid','shipped','delivered')
+  order by o.paid_at desc nulls last;
+$$;
+revoke execute on function public.seller_sales() from public, anon;
+grant execute on function public.seller_sales() to authenticated;
+
+-- 관리자: 기간별 판매자 정산 내역
+create or replace function public.admin_settlement(p_from date, p_to date)
+returns table (seller_id uuid, company text, commission_rate numeric, item_count bigint,
+               gross bigint, commission bigint, payout bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not allowed'; end if;
+  return query
+  select s.user_id, s.company, s.commission_rate, count(*)::bigint,
+         sum((it->>'price')::bigint * (it->>'qty')::bigint)::bigint as gross,
+         round(sum((it->>'price')::bigint * (it->>'qty')::bigint) * s.commission_rate / 100)::bigint as commission,
+         (sum((it->>'price')::bigint * (it->>'qty')::bigint) - round(sum((it->>'price')::bigint * (it->>'qty')::bigint) * s.commission_rate / 100))::bigint as payout
+  from public.orders o
+  cross join lateral jsonb_array_elements(o.items) it
+  join public.sellers s on s.user_id = (it->>'seller_id')::uuid
+  where o.status in ('paid','shipped','delivered')
+    and o.paid_at >= p_from and o.paid_at < (p_to + 1)
+  group by s.user_id, s.company, s.commission_rate
+  order by gross desc;
+end $$;
+revoke execute on function public.admin_settlement(date, date) from public, anon;
+grant execute on function public.admin_settlement(date, date) to authenticated;
+
+-- 사진 저장소 (공개 버킷, 5MB 이하 이미지) ------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('brand-media', 'brand-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "brand-media 업로드" on storage.objects;
+drop policy if exists "brand-media 삭제" on storage.objects;
+drop policy if exists "brand-media 본인 조회" on storage.objects;
+create policy "brand-media 본인 조회" on storage.objects for select to authenticated
+  using (bucket_id = 'brand-media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+create policy "brand-media 업로드" on storage.objects for insert to authenticated
+  with check (bucket_id = 'brand-media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+create policy "brand-media 삭제" on storage.objects for delete to authenticated
+  using (bucket_id = 'brand-media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>판매자 입점 신청 | CK Application</title>
+  <meta name="description" content="CK Application 브랜드 런칭 파트너 입점 신청 - 제품을 올리면 브랜드 페이지 제작과 인터넷 마케팅, CK쇼핑몰 입점 판매까지" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#2f5bea" />
+  <style>
+    .steps4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 8px 0 8px; }
+    .steps4 .s { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .steps4 b { display: block; font-size: 1.3rem; margin-bottom: 4px; }
+    .steps4 p { color: var(--muted); font-size: .9rem; }
+    .seller-form { max-width: 720px; margin: 0 auto; }
+    .seller-form fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 18px; display: grid; gap: 14px; background: #fff; }
+    .seller-form legend { font-weight: 700; padding: 0 6px; }
+    @media (max-width: 860px) { .steps4 { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head">
+      <div class="container">
+        <span class="badge">BRAND PARTNER</span>
+        <h1 style="margin-top:10px">판매자 입점 신청</h1>
+        <p>제품을 올려 주시면 CK가 브랜드 페이지를 만들고, 인터넷 마케팅과 CK쇼핑몰 판매까지 함께합니다.</p>
+      </div>
+    </div>
+
+    <section style="padding-top:16px">
+      <div class="container">
+        <div class="steps4">
+          <div class="s"><b class="grad">01</b><strong>입점 신청</strong><p>사업자 정보를 등록하면 CK가 확인 후 승인합니다.</p></div>
+          <div class="s"><b class="grad">02</b><strong>제품 등록</strong><p>판매자 센터에서 제품명·사진·설명을 올립니다.</p></div>
+          <div class="s"><b class="grad">03</b><strong>브랜드 페이지</strong><p>CK가 브랜드 소개 페이지를 화려하게 제작합니다.</p></div>
+          <div class="s"><b class="grad">04</b><strong>마케팅 · 판매</strong><p>인터넷 마케팅과 CK쇼핑몰 입점 판매를 시작합니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:8px">
+      <div class="container" id="root"><p class="empty">불러오는 중…</p></div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const { esc } = CK;
+    const root = document.getElementById("root");
+
+    (async () => {
+      if (!CK.configured) { root.innerHTML = CK.setupNotice("판매자 입점 신청"); return; }
+      const user = await CK.getUser();
+      if (!user) {
+        root.innerHTML = `
+          <div class="auth-box" style="margin-top:8px">
+            <h1 style="font-size:1.3rem">먼저 로그인해 주세요</h1>
+            <p class="sub">판매자 입점은 CK 회원 계정으로 로그인한 뒤 신청합니다. 계정이 없다면 회원가입(이메일·카카오·네이버·구글)부터 진행해 주세요.</p>
+            <div class="btns">
+              <a class="btn btn-primary" style="flex:1" href="login.html?next=seller-signup.html">로그인</a>
+              <a class="btn btn-ghost" style="flex:1" href="signup.html?next=seller-signup.html">회원가입</a>
+            </div>
+          </div>`;
+        return;
+      }
+      const seller = await CK.getSeller();
+      if (seller) { location.replace("seller.html"); return; }
+
+      root.innerHTML = `
+        <form class="seller-form form" id="f">
+          <fieldset>
+            <legend>사업자 정보</legend>
+            <div class="row-2">
+              <label>상호 *<input name="company" required /></label>
+              <label>대표자 *<input name="ceo" required /></label>
+            </div>
+            <div class="row-2">
+              <label>사업자등록번호 *<input name="biz_no" required placeholder="000-00-00000" inputmode="numeric" /></label>
+              <label>통신판매업 신고번호<input name="mail_order_no" placeholder="입점 판매 시 필요" /></label>
+            </div>
+            <label>사업장 주소<input name="address" /></label>
+          </fieldset>
+          <fieldset>
+            <legend>담당자 · 브랜드</legend>
+            <div class="row-2">
+              <label>담당자 이름 *<input name="manager_name" required /></label>
+              <label>담당자 연락처 *<input name="phone" required inputmode="numeric" placeholder="010-0000-0000" /></label>
+            </div>
+            <div class="row-2">
+              <label>담당자 이메일 *<input type="email" name="email" required value="${esc(user.email || "")}" /></label>
+              <label>주력 카테고리
+                <select name="category"><option>뷰티</option><option>식품</option><option>생활용품</option><option>반려동물용품</option><option>기타</option></select>
+              </label>
+            </div>
+            <label>홈페이지 · 스마트스토어 · SNS<input name="homepage" placeholder="https://" /></label>
+            <label>회사 · 브랜드 소개<textarea name="intro" placeholder="어떤 제품을 만드는지, 브랜드의 이야기를 자유롭게 적어 주세요."></textarea></label>
+          </fieldset>
+          <fieldset>
+            <legend>정산 계좌 (CK쇼핑몰 입점 판매 시)</legend>
+            <div class="row-2">
+              <label>은행<input name="bank_name" /></label>
+              <label>예금주<input name="bank_holder" /></label>
+            </div>
+            <label>계좌번호<input name="bank_account" inputmode="numeric" /></label>
+            <p class="muted" style="font-size:.85rem">지금 입력하지 않아도 되며, 판매자 센터에서 나중에 등록할 수 있습니다.</p>
+          </fieldset>
+          <div class="agree-box">
+            <label class="check"><input type="checkbox" required /> <a href="seller-terms.html" target="_blank"><u>판매자 입점 이용약관</u></a>에 동의합니다. (필수)</label>
+            <label class="check"><input type="checkbox" required /> 입점 심사·정산·연락을 위한 <a href="privacy.html" target="_blank"><u>개인정보 수집·이용</u></a>에 동의합니다. (필수)</label>
+          </div>
+          <button class="btn btn-accent" type="submit" style="margin-top:16px;width:100%">입점 신청하기</button>
+          <p class="form-msg" id="msg"></p>
+        </form>`;
+
+      document.getElementById("f").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target, msg = document.getElementById("msg");
+        if (CK.digits(f.biz_no.value).length !== 10) { msg.className = "form-msg err"; msg.textContent = "사업자등록번호 10자리를 확인해 주세요."; return; }
+        if (CK.digits(f.phone.value).length < 9) { msg.className = "form-msg err"; msg.textContent = "연락처를 확인해 주세요."; return; }
+        msg.className = "form-msg"; msg.textContent = "신청 중…";
+        const v = Object.fromEntries(new FormData(f));
+        const bz = CK.digits(v.biz_no);
+        const { error } = await CK.sb.from("sellers").insert({
+          user_id: user.id, company: v.company.trim(), ceo: v.ceo.trim(),
+          biz_no: `${bz.slice(0, 3)}-${bz.slice(3, 5)}-${bz.slice(5)}`, mail_order_no: v.mail_order_no.trim(),
+          manager_name: v.manager_name.trim(), phone: CK.digits(v.phone), email: v.email.trim(),
+          address: v.address.trim(), homepage: v.homepage.trim(), category: v.category, intro: v.intro.trim(),
+          bank_name: v.bank_name.trim(), bank_account: v.bank_account.trim(), bank_holder: v.bank_holder.trim(),
+        });
+        if (error) { msg.className = "form-msg err"; msg.textContent = "신청하지 못했습니다: " + error.message; return; }
+        // 관리자 알림 메일 (Web3Forms)
+        CK.sendForm(`[CK 판매자 입점 신청] ${v.company}`, { "상호": v.company, "대표": v.ceo, "사업자등록번호": v.biz_no, "담당자": v.manager_name, "연락처": v.phone, email: v.email, "카테고리": v.category, "소개": v.intro }).catch(() => {});
+        location.replace("seller.html?applied=1");
+      });
+    })();
+  </script>
+</body>
+</html>

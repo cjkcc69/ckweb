@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>판매자 센터 | CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#2f5bea" />
+  <link rel="stylesheet" href="assets/partner.css" />
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head" style="padding:44px 0 12px">
+      <div class="container">
+        <h1>판매자 센터</h1>
+        <p id="hello"></p>
+      </div>
+    </div>
+    <div class="container" id="root" style="padding-bottom:72px"><p class="empty">불러오는 중…</p></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    const { esc, won } = CK;
+    const root = document.getElementById("root");
+    const CATS = ["뷰티", "식품", "생활용품", "반려동물용품", "기타"];
+    let user, seller, subs = [], brandsBySub = {};
+
+    const statusPill = (map, s) => `<span class="pill p-${esc(s)}">${esc(map[s] || s)}</span>`;
+
+    async function load() {
+      if (!CK.configured) { root.innerHTML = CK.setupNotice("판매자 센터"); return; }
+      user = await CK.getUser();
+      if (!user) { location.replace("login.html?next=seller.html"); return; }
+      seller = await CK.getSeller();
+      if (!seller) { location.replace("seller-signup.html"); return; }
+      document.getElementById("hello").textContent = `${seller.company} · ${seller.manager_name} 님`;
+      const [{ data: s }, { data: b }] = await Promise.all([
+        CK.sb.from("brand_submissions").select("*").order("created_at", { ascending: false }),
+        CK.sb.from("brands").select("slug,submission_id,is_published,name"),
+      ]);
+      subs = s || [];
+      brandsBySub = Object.fromEntries((b || []).filter((x) => x.submission_id).map((x) => [x.submission_id, x]));
+      render(new URLSearchParams(location.search).get("tab") || "subs");
+    }
+
+    function statusBox() {
+      const st = seller.status;
+      if (st === "approved") return `<div class="state ok">✅ <b>입점 승인 완료</b> · 판매 수수료 ${Number(seller.commission_rate)}% · 브랜드 런칭 신청을 올려 주세요.</div>`;
+      if (st === "pending") return `<div class="state wait">⏳ <b>입점 심사 중입니다.</b> 승인되면 브랜드 런칭 신청을 올릴 수 있어요. 보통 영업일 1~3일 걸립니다.${new URLSearchParams(location.search).get("applied") ? "<br />신청이 접수되었습니다. 감사합니다!" : ""}</div>`;
+      if (st === "rejected") return `<div class="state bad">⚠ <b>입점이 반려되었습니다.</b> ${esc(seller.reject_reason || "")}<br />‘판매자 정보’ 탭에서 내용을 고쳐 저장하면 다시 심사합니다.</div>`;
+      return `<div class="state bad">⛔ <b>활동이 정지된 계정입니다.</b> ${esc(seller.reject_reason || "")} 문의: ${esc(SITE.email)}</div>`;
+    }
+
+    function render(tab) {
+      root.innerHTML = `
+        ${statusBox()}
+        <nav class="ptabs">
+          <button data-tab="subs" class="${tab === "subs" ? "on" : ""}">브랜드 런칭 신청 <span class="cnt">${subs.length}</span></button>
+          <button data-tab="sales" class="${tab === "sales" ? "on" : ""}">판매 내역</button>
+          <button data-tab="info" class="${tab === "info" ? "on" : ""}">판매자 정보</button>
+        </nav>
+        <div id="tab"></div>`;
+      root.querySelector(".ptabs").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-tab]");
+        if (b) { history.replaceState(null, "", "seller.html?tab=" + b.dataset.tab); render(b.dataset.tab); }
+      });
+      ({ subs: renderSubs, sales: renderSales, info: renderInfo })[tab]();
+    }
+
+    /* ---------- 브랜드 런칭 신청 ---------- */
+    function renderSubs() {
+      const el = document.getElementById("tab");
+      const can = seller.status === "approved";
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+          <p class="muted">제품명·사진·설명을 올리면 CK가 검토 후 브랜드 소개 페이지를 만들어 드립니다.</p>
+          <button class="btn btn-accent" id="new" ${can ? "" : "disabled"}>+ 새 브랜드 런칭 신청</button>
+        </div>
+        <div id="editor"></div>
+        ${subs.length ? subs.map(subCard).join("") : `<div class="panel empty" style="padding:40px">아직 신청한 브랜드가 없습니다.</div>`}`;
+      document.getElementById("new").onclick = () => openEditor(null);
+      el.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openEditor(subs.find((s) => s.id === b.dataset.edit))));
+      el.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => removeSub(b.dataset.del)));
+    }
+
+    function subCard(s) {
+      const brand = brandsBySub[s.id];
+      return `
+        <div class="sub-card">
+          <div class="sub-thumbs">${(s.photos || []).slice(0, 4).map((u) => `<img src="${esc(u)}" alt="" />`).join("") || `<div class="noimg">사진 없음</div>`}</div>
+          <div class="sub-body">
+            <div class="sub-head">
+              <div><span class="muted" style="font-size:.85rem">${esc(s.category)} · ${esc(s.brand_name)}</span><h3>${esc(s.product_name)}</h3></div>
+              ${statusPill(CK.SUB_STATUS, s.status)}
+            </div>
+            <p class="muted">${esc(s.summary || "")}</p>
+            ${s.feedback ? `<div class="feedback">💬 CK 안내: ${esc(s.feedback)}</div>` : ""}
+            <div class="sub-foot">
+              <span class="muted" style="font-size:.82rem">${CK.dateFmt(s.created_at)} 신청${s.price ? ` · 희망가 ${won(s.price)}` : ""}${s.want_sale ? " · 입점 판매 희망" : ""}</span>
+              <span class="btns">
+                ${brand ? `<a class="btn btn-ghost btn-sm" href="brand.html?b=${encodeURIComponent(brand.slug)}" target="_blank">${brand.is_published ? "브랜드 페이지 보기" : "제작 중 미리보기"}</a>` : ""}
+                ${s.status === "submitted" ? `<button class="btn btn-ghost btn-sm" data-edit="${s.id}">수정</button><button class="btn btn-ghost btn-sm" data-del="${s.id}">삭제</button>` : ""}
+              </span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function openEditor(s) {
+      const ed = document.getElementById("editor");
+      let photos = [...(s?.photos || [])];
+      const links = s?.links?.length ? s.links : [{ label: "", url: "" }];
+      ed.innerHTML = `
+        <form class="panel form" id="sf" style="margin-bottom:22px">
+          <h2 style="font-size:1.15rem">${s ? "신청 수정" : "새 브랜드 런칭 신청"}</h2>
+          <div class="row-2">
+            <label>브랜드명 *<input name="brand_name" required value="${esc(s?.brand_name || "")}" /></label>
+            <label>제품명 *<input name="product_name" required value="${esc(s?.product_name || "")}" /></label>
+          </div>
+          <div class="row-2">
+            <label>카테고리<select name="category">${CATS.map((c) => `<option ${c === (s?.category || seller.category) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+            <label>판매 희망가(원)<input name="price" type="number" min="0" step="100" value="${s?.price ?? ""}" /></label>
+          </div>
+          <label>한 줄 소개 *<input name="summary" required maxlength="80" placeholder="예: 바르는 순간 촉촉하게 빛나는 글로이 립 틴트" value="${esc(s?.summary || "")}" /></label>
+          <label>제품 설명 *<textarea name="description" required style="min-height:160px" placeholder="제품의 특징, 사용법, 용량, 성분·원재료, 인증 등 브랜드 페이지에 담고 싶은 내용을 자세히 적어 주세요.">${esc(s?.description || "")}</textarea></label>
+          <div>
+            <label style="margin-bottom:6px">제품 사진 * <span class="muted" style="font-weight:400">(최대 10장, 첫 번째 사진이 대표 사진 · 직접 촬영했거나 사용 권리가 있는 사진만)</span></label>
+            <div class="photo-grid" id="pg"></div>
+            <label class="btn btn-ghost btn-sm" style="margin-top:8px;display:inline-flex;cursor:pointer">📷 사진 추가<input type="file" id="pf" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>
+            <span class="muted" id="up-msg" style="font-size:.85rem;margin-left:8px"></span>
+          </div>
+          <div>
+            <label style="margin-bottom:6px">판매 · 홍보 링크 <span class="muted" style="font-weight:400">(홈페이지, 스마트스토어, 인스타그램 등)</span></label>
+            <div id="links">${links.map(linkRow).join("")}</div>
+            <button type="button" class="btn btn-ghost btn-sm" id="add-link" style="margin-top:6px">+ 링크 추가</button>
+          </div>
+          <label class="check"><input type="checkbox" name="want_sale" ${s?.want_sale === false ? "" : "checked"} /> CK쇼핑몰 입점 판매를 희망합니다.</label>
+          <label class="check"><input type="checkbox" required ${s ? "checked" : ""} /> 올린 사진·문구에 대한 권리가 있으며, 브랜드 페이지 제작과 마케팅에 사용하는 데 동의합니다. (필수)</label>
+          <div class="btns"><button class="btn btn-accent" type="submit">${s ? "저장" : "신청하기"}</button><button type="button" class="btn btn-ghost" id="cancel">취소</button></div>
+          <p class="form-msg" id="smsg"></p>
+        </form>`;
+      ed.scrollIntoView({ behavior: "smooth", block: "start" });
+      const pg = document.getElementById("pg");
+      const drawPhotos = () => {
+        pg.innerHTML = photos.map((u, i) => `<div class="ph"><img src="${esc(u)}" alt="" />${i === 0 ? '<span class="rep">대표</span>' : ""}<button type="button" data-i="${i}" title="삭제">✕</button></div>`).join("") || `<div class="muted" style="font-size:.9rem">아직 사진이 없습니다.</div>`;
+      };
+      drawPhotos();
+      pg.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) { photos.splice(+b.dataset.i, 1); drawPhotos(); } });
+      document.getElementById("pf").addEventListener("change", async (e) => {
+        const files = [...e.target.files].slice(0, 10 - photos.length);
+        const um = document.getElementById("up-msg");
+        for (let i = 0; i < files.length; i++) {
+          um.textContent = `업로드 중… (${i + 1}/${files.length})`;
+          try { photos.push(await CK.uploadImage(files[i])); drawPhotos(); }
+          catch (err) { um.textContent = err.message; return; }
+        }
+        um.textContent = files.length ? "업로드 완료" : "사진은 최대 10장까지 올릴 수 있어요.";
+        e.target.value = "";
+      });
+      document.getElementById("add-link").onclick = () => document.getElementById("links").insertAdjacentHTML("beforeend", linkRow({ label: "", url: "" }));
+      document.getElementById("cancel").onclick = () => (ed.innerHTML = "");
+      document.getElementById("sf").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target, m = document.getElementById("smsg");
+        if (!photos.length) { m.className = "form-msg err"; m.textContent = "제품 사진을 1장 이상 올려 주세요."; return; }
+        const linkVals = [...document.querySelectorAll("#links .link-row")].map((r) => ({ label: r.querySelector("[name=l]").value.trim(), url: r.querySelector("[name=u]").value.trim() })).filter((l) => /^https?:\/\//.test(l.url));
+        const row = {
+          seller_id: user.id, brand_name: f.brand_name.value.trim(), product_name: f.product_name.value.trim(),
+          category: f.category.value, price: f.price.value ? parseInt(f.price.value) : null,
+          summary: f.summary.value.trim(), description: f.description.value.trim(), photos, links: linkVals, want_sale: f.want_sale.checked,
+        };
+        m.className = "form-msg"; m.textContent = "저장 중…";
+        const q = s ? CK.sb.from("brand_submissions").update(row).eq("id", s.id) : CK.sb.from("brand_submissions").insert(row);
+        const { error } = await q;
+        if (error) { m.className = "form-msg err"; m.textContent = "저장하지 못했습니다: " + error.message; return; }
+        if (!s) CK.sendForm(`[CK 브랜드 런칭 신청] ${row.brand_name} - ${row.product_name}`, { "판매자": seller.company, "브랜드": row.brand_name, "제품": row.product_name, "카테고리": row.category, "한줄소개": row.summary, "사진수": photos.length }).catch(() => {});
+        await load();
+      });
+    }
+    const linkRow = (l) => `<div class="link-row row-2" style="margin-bottom:6px"><input name="l" placeholder="이름 (예: 스마트스토어)" value="${esc(l.label)}" /><input name="u" placeholder="https://" value="${esc(l.url)}" /></div>`;
+
+    async function removeSub(id) {
+      if (!confirm("이 신청을 삭제할까요?")) return;
+      const { error } = await CK.sb.from("brand_submissions").delete().eq("id", id);
+      if (error) return alert(error.message);
+      await load();
+    }
+
+    /* ---------- 판매 내역 ---------- */
+    async function renderSales() {
+      const el = document.getElementById("tab");
+      el.innerHTML = `<p class="muted">불러오는 중…</p>`;
+      const { data, error } = await CK.sb.rpc("seller_sales");
+      if (error) { el.innerHTML = `<p class="form-msg err">판매 내역을 불러오지 못했습니다.</p>`; return; }
+      if (!data?.length) { el.innerHTML = `<div class="panel empty" style="padding:40px">아직 판매 내역이 없습니다. CK쇼핑몰에 입점한 상품이 팔리면 여기에 표시됩니다.</div>`; return; }
+      const total = data.reduce((s, r) => s + r.item.price * r.item.qty, 0);
+      el.innerHTML = `
+        <p style="margin-bottom:12px">총 판매액 <b>${won(total)}</b> <span class="muted">(수수료 ${Number(seller.commission_rate)}% 차감 전)</span></p>
+        <div class="table-wrap"><table class="info-table">
+          <tr><th>결제일</th><th>주문번호</th><th>상품</th><th>금액</th><th>받는 분 / 배송지</th><th>상태</th></tr>
+          ${data.map((r) => `<tr>
+            <td>${CK.dateFmt(r.paid_at)}</td><td>${esc(r.order_no)}</td>
+            <td>${esc(r.item.name)}${r.item.option ? ` [${esc(r.item.option)}]` : ""} × ${r.item.qty}</td>
+            <td>${won(r.item.price * r.item.qty)}</td>
+            <td>${esc(r.receiver_name)} · ${esc(CK.phoneFmt(r.receiver_phone))}<br /><span class="muted">${esc(r.zipcode || "")} ${esc(r.address)}${r.memo ? ` / ${esc(r.memo)}` : ""}</span></td>
+            <td>${esc(CK.STATUS[r.status] || r.status)}${r.tracking_no ? `<br /><span class="muted">송장 ${esc(r.tracking_no)}</span>` : ""}</td></tr>`).join("")}
+        </table></div>
+        <p class="muted" style="font-size:.85rem;margin-top:10px">구매자 개인정보는 배송 목적으로만 사용하고, 배송 완료 후 파기해 주세요. 송장번호는 CK 담당자에게 전달해 주세요.</p>`;
+    }
+
+    /* ---------- 판매자 정보 ---------- */
+    function renderInfo() {
+      const s = seller, el = document.getElementById("tab");
+      el.innerHTML = `
+        <form class="panel form" id="inf">
+          <div class="row-2"><label>상호 *<input name="company" required value="${esc(s.company)}" /></label><label>대표자 *<input name="ceo" required value="${esc(s.ceo)}" /></label></div>
+          <div class="row-2"><label>사업자등록번호 *<input name="biz_no" required value="${esc(s.biz_no)}" /></label><label>통신판매업 신고번호<input name="mail_order_no" value="${esc(s.mail_order_no)}" /></label></div>
+          <label>사업장 주소<input name="address" value="${esc(s.address)}" /></label>
+          <div class="row-2"><label>담당자 *<input name="manager_name" required value="${esc(s.manager_name)}" /></label><label>연락처 *<input name="phone" required value="${esc(CK.phoneFmt(s.phone))}" /></label></div>
+          <div class="row-2"><label>이메일 *<input type="email" name="email" required value="${esc(s.email)}" /></label><label>주력 카테고리<select name="category">${CATS.map((c) => `<option ${c === s.category ? "selected" : ""}>${c}</option>`).join("")}</select></label></div>
+          <label>홈페이지 · 스마트스토어 · SNS<input name="homepage" value="${esc(s.homepage)}" /></label>
+          <label>회사 · 브랜드 소개<textarea name="intro">${esc(s.intro)}</textarea></label>
+          <div class="row-2"><label>정산 은행<input name="bank_name" value="${esc(s.bank_name)}" /></label><label>예금주<input name="bank_holder" value="${esc(s.bank_holder)}" /></label></div>
+          <label>정산 계좌번호<input name="bank_account" value="${esc(s.bank_account)}" /></label>
+          <p class="muted" style="font-size:.85rem">입점 상태: ${statusPill(CK.SELLER_STATUS, s.status)} · 판매 수수료 ${Number(s.commission_rate)}% (변경은 CK에 문의)</p>
+          <button class="btn btn-primary" type="submit" style="justify-self:start">${s.status === "rejected" ? "수정하고 재심사 요청" : "저장"}</button>
+          <p class="form-msg" id="imsg"></p>
+        </form>`;
+      document.getElementById("inf").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(e.target)), m = document.getElementById("imsg");
+        const { error } = await CK.sb.from("sellers").update({
+          company: v.company.trim(), ceo: v.ceo.trim(), biz_no: v.biz_no.trim(), mail_order_no: v.mail_order_no.trim(),
+          address: v.address.trim(), manager_name: v.manager_name.trim(), phone: CK.digits(v.phone), email: v.email.trim(),
+          category: v.category, homepage: v.homepage.trim(), intro: v.intro.trim(),
+          bank_name: v.bank_name.trim(), bank_holder: v.bank_holder.trim(), bank_account: v.bank_account.trim(),
+        }).eq("user_id", user.id);
+        m.className = error ? "form-msg err" : "form-msg ok";
+        m.textContent = error ? "저장하지 못했습니다: " + error.message : "저장되었습니다.";
+        if (!error) { seller = await CK.getSeller(); setTimeout(() => render("info"), 600); }
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>

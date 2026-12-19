@@ -34,6 +34,15 @@
     .step::before { counter-increment: step; content: "0" counter(step); font-weight: 800; font-size: 1.4rem; color: #c9d4f5; display: block; margin-bottom: 8px; }
     .step h3 { font-size: 1.05rem; margin-bottom: 6px; }
     .step p { color: var(--muted); font-size: .92rem; }
+    .brand-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .brand-card { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--border); transition: transform .2s, box-shadow .2s; display: flex; flex-direction: column; }
+    .brand-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(27,35,51,.12); }
+    .brand-card .bc-img { aspect-ratio: 4/3; background: linear-gradient(130deg, var(--c1), var(--c2)); position: relative; }
+    .brand-card .bc-img img { width: 100%; height: 100%; object-fit: cover; }
+    .brand-card .bc-img .bc-name { position: absolute; left: 16px; bottom: 14px; color: #fff; font-size: 1.4rem; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+    .brand-card .bc-body { padding: 16px 18px 18px; }
+    .brand-card .bc-body p { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+    @media (max-width: 860px) { .brand-cards { grid-template-columns: 1fr; } }
     .cta-band { background: var(--text); color: #fff; border-radius: 20px; padding: 44px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
     .cta-band h2 { font-size: 1.6rem; margin-bottom: 6px; }
     .cta-band p { color: #c3cad8; }
@@ -97,6 +106,16 @@
       </div>
     </section>
 
+    <section id="launched" style="display:none;padding-top:0">
+      <div class="container">
+        <div class="section-title">
+          <h2>CK와 함께 런칭한 브랜드</h2>
+          <p>새로운 일상을 만드는 브랜드를 만나 보세요.</p>
+        </div>
+        <div class="brand-cards" id="brand-cards"></div>
+      </div>
+    </section>
+
     <section class="soft">
       <div class="container">
         <div class="section-title">
@@ -157,10 +176,13 @@
       <div class="container">
         <div class="cta-band">
           <div>
-            <h2>런칭 협업 · 입점 · 사전 알림</h2>
-            <p>함께 제품을 만들거나, 새 제품 소식을 가장 먼저 받고 싶다면 연락해 주세요.</p>
+            <h2>당신의 제품을 브랜드로 런칭하세요</h2>
+            <p>판매자로 입점해 제품명·사진·설명을 올리면, CK가 브랜드 페이지를 만들고 인터넷 마케팅과 CK쇼핑몰 판매까지 함께합니다.</p>
           </div>
-          <a href="contact.html?type=launch" class="btn btn-accent">런칭 문의하기</a>
+          <div class="btns">
+            <a href="seller-signup.html" class="btn btn-accent">판매자 입점 신청</a>
+            <a href="contact.html?type=launch" class="btn btn-ghost" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">문의하기</a>
+          </div>
         </div>
       </div>
     </section>
@@ -172,5 +194,20 @@
   <script src="assets/products.js"></script>
   <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
+  <script>
+    // 공개된 브랜드 카드 (Supabase 연결 후 표시)
+    (async () => {
+      if (!CK.sb) return;
+      const { data } = await CK.sb.from("brands").select("slug,name,category,tagline,hero_image,theme").eq("is_published", true).order("sort_order").order("published_at", { ascending: false }).limit(12);
+      if (!data || !data.length) return;
+      const esc = CK.esc, ok = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
+      document.getElementById("brand-cards").innerHTML = data.map((b) => `
+        <a class="brand-card" href="brand.html?b=${encodeURIComponent(b.slug)}" style="--c1:${ok(b.theme?.primary, "#2f5bea")};--c2:${ok(b.theme?.accent, "#e4577e")}">
+          <div class="bc-img">${/^https?:/.test(b.hero_image) ? `<img src="${esc(b.hero_image)}" alt="" loading="lazy" />` : ""}<span class="bc-name">${esc(b.name)}</span></div>
+          <div class="bc-body"><span class="badge">${esc(b.category || "NEW")}</span><p>${esc(b.tagline || "")}</p></div>
+        </a>`).join("");
+      document.getElementById("launched").style.display = "";
+    })();
+  </script>
 </body>
 </html>
