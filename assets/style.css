@@ -17,6 +17,8 @@ body {
   color: var(--text);
   background: var(--bg);
   line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   display: flex; flex-direction: column; min-height: 100vh;
 }
 main { flex: 1; }
@@ -62,6 +64,7 @@ header.site-header {
 .hero { padding: 96px 0 88px; background: linear-gradient(180deg, var(--bg-soft), var(--bg)); }
 .hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.25; letter-spacing: -0.03em; margin-bottom: 18px; }
 .hero h1 em { font-style: normal; color: var(--primary); }
+.hero h1 .beauty { color: var(--accent); }
 .hero p { font-size: 1.1rem; color: var(--muted); max-width: 560px; margin-bottom: 32px; }
 
 section { padding: 72px 0; }
