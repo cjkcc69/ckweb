@@ -10,7 +10,7 @@ window.SITE = {
   // ---- Supabase (회원·주문 DB) ----
   // Supabase 대시보드 → Project Settings → API 에서 복사하세요.
   // (anon / publishable 키는 공개되어도 되는 키입니다. service_role 키는 절대 넣지 마세요!)
-  supabaseUrl: "",       // 예: "https://abcdefgh.supabase.co"
+  supabaseUrl: "https://qsmnnwvfjrmfejknymae.supabase.co",
   supabaseAnonKey: "",   // 예: "eyJhbGciOi..." 또는 "sb_publishable_..."
 
   // ---- 토스페이먼츠 결제위젯 ----
