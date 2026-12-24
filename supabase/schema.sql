@@ -345,3 +345,10 @@ create policy "brand-media 업로드" on storage.objects for insert to authentic
   with check (bucket_id = 'brand-media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 create policy "brand-media 삭제" on storage.objects for delete to authenticated
   using (bucket_id = 'brand-media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
+-- 7) 보안: 트리거 전용 함수는 API로 호출할 수 없게
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.protect_seller_fields() from public, anon, authenticated;
+revoke execute on function public.protect_submission_fields() from public, anon, authenticated;
+revoke execute on function public.is_approved_seller() from public, anon;
+grant execute on function public.is_approved_seller() to authenticated;
