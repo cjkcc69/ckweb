@@ -352,3 +352,14 @@ revoke execute on function public.protect_seller_fields() from public, anon, aut
 revoke execute on function public.protect_submission_fields() from public, anon, authenticated;
 revoke execute on function public.is_approved_seller() from public, anon;
 grant execute on function public.is_approved_seller() to authenticated;
+
+-- 8) API 접근 권한 (새 Supabase 프로젝트는 테이블을 자동으로 열어 주지 않음)
+--    실제로 어떤 행을 보고 바꿀 수 있는지는 위의 RLS 정책이 결정합니다.
+grant usage on schema public to anon, authenticated;
+grant select on public.products, public.brands to anon;
+grant select, insert, update, delete on public.products, public.brands, public.orders, public.admins,
+  public.sellers, public.brand_submissions, public.profiles to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.is_approved_seller(), public.seller_sales(), public.admin_settlement(date, date) to authenticated;
+revoke execute on function public.decrement_stock(text, int) from public, anon, authenticated;
+grant execute on function public.decrement_stock(text, int) to service_role;
