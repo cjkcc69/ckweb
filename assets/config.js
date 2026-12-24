@@ -11,7 +11,7 @@ window.SITE = {
   // Supabase 대시보드 → Project Settings → API 에서 복사하세요.
   // (anon / publishable 키는 공개되어도 되는 키입니다. service_role 키는 절대 넣지 마세요!)
   supabaseUrl: "https://qsmnnwvfjrmfejknymae.supabase.co",
-  supabaseAnonKey: "",   // 예: "eyJhbGciOi..." 또는 "sb_publishable_..."
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzbW5ud3ZmanJtZmVqa255bWFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNzY1NzUsImV4cCI6MjExMzY1MjU3NX0.smQTL9rKO6Adt4eZdYsDzYjYKBjmfvxKUg6WWeZms4Y",   // 예: "eyJhbGciOi..." 또는 "sb_publishable_..."
 
   // ---- 토스페이먼츠 결제위젯 ----
   // 지금 값은 토스페이먼츠 공식 문서용 '테스트' 키입니다 (실제 돈이 나가지 않음).
