@@ -20,7 +20,7 @@ window.SITE = {
 
   // ---- 네이버 로그인 ----
   // 네이버 개발자센터(developers.naver.com) 애플리케이션의 Client ID
-  naverClientId: "",
+  naverClientId: "5Lf3m0IFtoSB7aXtyahw",
 
   // ---- 문의 메일 (Web3Forms) ----
   // https://web3forms.com 에서 info@ckapplication.com 으로 발급받은 Access Key
