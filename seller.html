@@ -30,11 +30,12 @@
   <script src="assets/products.js"></script>
   <script src="assets/products-ink-mood.js"></script>
   <script src="assets/common.js"></script>
+  <script src="assets/ci.js"></script>
   <script>
     const { esc, won } = CK;
     const root = document.getElementById("root");
     const CATS = ["뷰티", "식품", "생활용품", "반려동물용품", "기타"];
-    let user, seller, subs = [], brandsBySub = {};
+    let user, seller, subs = [], brandsBySub = {}, cis = [];
 
     const statusPill = (map, s) => `<span class="pill p-${esc(s)}">${esc(map[s] || s)}</span>`;
 
@@ -45,11 +46,12 @@
       seller = await CK.getSeller();
       if (!seller) { location.replace("seller-signup.html"); return; }
       document.getElementById("hello").textContent = `${seller.company} · ${seller.manager_name} 님`;
-      const [{ data: s }, { data: b }] = await Promise.all([
+      const [{ data: s }, { data: b }, { data: c }] = await Promise.all([
         CK.sb.from("brand_submissions").select("*").order("created_at", { ascending: false }),
         CK.sb.from("brands").select("slug,submission_id,is_published,name"),
+        CK.sb.from("brand_ci").select("id,brand_name,selected,status,ai_uses,ai_limit,submission_id,updated_at,feedback").order("created_at", { ascending: false }),
       ]);
-      subs = s || [];
+      subs = s || []; cis = c || [];
       brandsBySub = Object.fromEntries((b || []).filter((x) => x.submission_id).map((x) => [x.submission_id, x]));
       render(new URLSearchParams(location.search).get("tab") || "subs");
     }
@@ -67,6 +69,7 @@
         ${statusBox()}
         <nav class="ptabs">
           <button data-tab="subs" class="${tab === "subs" ? "on" : ""}">브랜드 런칭 신청 <span class="cnt">${subs.length}</span></button>
+          <button data-tab="ci" class="${tab === "ci" ? "on" : ""}">브랜드 CI 스튜디오 <span class="cnt">${cis.length}</span></button>
           <button data-tab="sales" class="${tab === "sales" ? "on" : ""}">판매 내역</button>
           <button data-tab="info" class="${tab === "info" ? "on" : ""}">판매자 정보</button>
         </nav>
@@ -75,7 +78,7 @@
         const b = e.target.closest("button[data-tab]");
         if (b) { history.replaceState(null, "", "seller.html?tab=" + b.dataset.tab); render(b.dataset.tab); }
       });
-      ({ subs: renderSubs, sales: renderSales, info: renderInfo })[tab]();
+      ({ subs: renderSubs, ci: renderCi, sales: renderSales, info: renderInfo })[tab]();
     }
 
     /* ---------- 브랜드 런칭 신청 ---------- */
@@ -195,6 +198,47 @@
       const { error } = await CK.sb.from("brand_submissions").delete().eq("id", id);
       if (error) return alert(error.message);
       await load();
+    }
+
+    /* ---------- 브랜드 CI 스튜디오 ---------- */
+    function renderCi() {
+      const el = document.getElementById("tab");
+      const can = seller.status === "approved";
+      el.innerHTML = `
+        <div class="panel" style="margin-bottom:16px;background:linear-gradient(135deg,#f3f6ff,#fff3f7)">
+          <h2 style="font-size:1.15rem;margin-bottom:6px">✨ AI로 브랜드 CI 만들기</h2>
+          <p class="muted">인터뷰에 답하면 AI가 <b>브랜드 이름 · 정체성 · 스토리와 슬로건 · 톤 앤 보이스 · 컬러와 서체 · 로고 시안</b>을 제안합니다.
+            마음에 드는 안을 고르고 다듬어 검토를 요청하면 CK가 확정해 브랜드 소개 페이지에 반영해 드립니다. (브랜드당 AI 생성 30회)</p>
+          ${can ? `<form class="inline-form" id="newci" style="margin-top:14px">
+            <label>브랜드명 (미정이면 비워 두세요)<input name="brand_name" maxlength="40" /></label>
+            <label>연결할 브랜드 런칭 신청 (선택)<select name="submission_id"><option value="">연결 안 함</option>${subs.map((x) => `<option value="${x.id}">${esc(x.brand_name)} · ${esc(x.product_name)}</option>`).join("")}</select></label>
+            <button class="btn btn-accent">+ 새 브랜드 CI 시작</button></form><p class="form-msg" id="cimsg"></p>`
+          : `<p class="form-msg err" style="margin-top:10px">입점 승인 후 사용할 수 있습니다.</p>`}
+        </div>
+        ${cis.length ? cis.map((c) => {
+          const s = c.selected || {}, logo = s.logo ? CI.sanitizeSvg(s.logo.svg) : "";
+          return `<div class="sub-card" style="grid-template-columns:160px 1fr">
+            <div class="logo-prev" style="aspect-ratio:5/3">${logo || `<span class="muted" style="font-size:.85rem">로고 미정</span>`}</div>
+            <div class="sub-body">
+              <div class="sub-head"><div><h3>${esc(s.name || c.brand_name || "이름 미정")}</h3><span class="muted" style="font-size:.88rem">${esc(s.story?.slogan || "")}</span></div><span class="pill p-${esc(c.status)}">${esc(CI.STATUS[c.status])}</span></div>
+              ${c.feedback ? `<div class="feedback">💬 CK 안내: ${esc(c.feedback)}</div>` : ""}
+              <div class="sub-foot"><span class="muted" style="font-size:.82rem">AI ${c.ai_uses}/${c.ai_limit}회 사용 · ${CK.dateFmt(c.updated_at)} 수정</span>
+                <span class="btns"><a class="btn btn-ghost btn-sm" href="brand-guide.html?id=${c.id}" target="_blank">가이드북</a><a class="btn btn-primary btn-sm" href="brand-studio.html?id=${c.id}">${c.status === "draft" ? "이어서 만들기" : "열기"}</a></span></div>
+            </div></div>`;
+        }).join("") : `<div class="panel empty" style="padding:40px">아직 만든 브랜드 CI가 없습니다.</div>`}`;
+      CI.ensureFonts(cis.flatMap((c) => (c.selected?.logo ? CI.fontsInSvg(CI.sanitizeSvg(c.selected.logo.svg)).map((f) => f.family) : [])));
+      const f = document.getElementById("newci");
+      if (f) f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const m = document.getElementById("cimsg");
+        const v = Object.fromEntries(new FormData(f));
+        const sub = subs.find((x) => x.id === v.submission_id);
+        const row = { seller_id: user.id, brand_name: (v.brand_name || sub?.brand_name || "").trim(), submission_id: v.submission_id || null,
+          interview: sub ? { product: sub.product_name + (sub.summary ? " — " + sub.summary : ""), category: sub.category } : { category: seller.category } };
+        const { data, error } = await CK.sb.from("brand_ci").insert(row).select("id").single();
+        if (error) { m.className = "form-msg err"; m.textContent = error.message.includes("5개") ? error.message : "만들지 못했습니다: " + error.message; return; }
+        location.href = "brand-studio.html?id=" + data.id;
+      });
     }
 
     /* ---------- 판매 내역 ---------- */

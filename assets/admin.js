@@ -15,7 +15,7 @@
     반려동물용품: { primary: "#b9652d", accent: "#f4c26b" },
     기타: { primary: "#2f5bea", accent: "#e4577e" },
   };
-  const S = { sellers: [], subs: [], brands: [], products: [], orders: [] };
+  const S = { sellers: [], subs: [], brands: [], products: [], orders: [], cis: [] };
   const pill = (map, s) => `<span class="pill p-${esc(s)}">${esc(map[s] || s)}</span>`;
   const msg = (el, text, ok = true) => { el.className = "form-msg " + (ok ? "ok" : "err"); el.textContent = text; };
   const sellerName = (id) => S.sellers.find((s) => s.user_id === id)?.company || "-";
@@ -34,28 +34,30 @@
   }
 
   async function loadAll() {
-    const [a, b, c, d, e] = await Promise.all([
+    const [a, b, c, d, e, f] = await Promise.all([
       sb.from("sellers").select("*").order("created_at", { ascending: false }),
       sb.from("brand_submissions").select("*").order("created_at", { ascending: false }),
       sb.from("brands").select("*").order("sort_order").order("created_at", { ascending: false }),
       sb.from("products").select("*").order("sort_order"),
       sb.from("orders").select("*").neq("status", "pending").order("created_at", { ascending: false }).limit(200),
+      sb.from("brand_ci").select("id,seller_id,brand_name,selected,status,ai_uses,ai_limit,brand_slug,updated_at").order("updated_at", { ascending: false }),
     ]);
+    S.cis = f.data || [];
     S.sellers = a.data || []; S.subs = b.data || []; S.brands = c.data || []; S.products = d.data || []; S.orders = e.data || [];
   }
 
   const TABS = [
-    ["home", "요약"], ["sellers", "판매자"], ["subs", "브랜드 신청"], ["brands", "브랜드 페이지"],
+    ["home", "요약"], ["sellers", "판매자"], ["subs", "브랜드 신청"], ["ci", "브랜드 CI"], ["brands", "브랜드 페이지"],
     ["products", "상품"], ["orders", "주문"], ["settle", "정산"],
   ];
   function show(tab, arg) {
     history.replaceState(null, "", "admin.html?tab=" + tab);
-    const badge = { sellers: S.sellers.filter((s) => s.status === "pending").length, subs: S.subs.filter((s) => s.status === "submitted").length, orders: S.orders.filter((o) => o.status === "paid").length };
+    const badge = { sellers: S.sellers.filter((s) => s.status === "pending").length, subs: S.subs.filter((s) => s.status === "submitted").length, orders: S.orders.filter((o) => o.status === "paid").length, ci: S.cis.filter((c) => c.status === "submitted").length };
     root.innerHTML = `
       <nav class="ptabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}${badge[k] ? ` <span class="cnt">${badge[k]}</span>` : ""}</button>`).join("")}</nav>
       <div id="tab"></div>`;
     root.querySelector(".ptabs").onclick = (e) => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); };
-    ({ home: tHome, sellers: tSellers, subs: tSubs, brands: tBrands, products: tProducts, orders: tOrders, settle: tSettle })[tab](document.getElementById("tab"), arg);
+    ({ home: tHome, sellers: tSellers, subs: tSubs, ci: tCi, brands: tBrands, products: tProducts, orders: tOrders, settle: tSettle })[tab](document.getElementById("tab"), arg);
   }
   async function refresh(tab, arg) { await loadAll(); show(tab, arg); }
 
@@ -188,6 +190,25 @@
     if (error) return alert("브랜드 페이지를 만들지 못했습니다: " + error.message);
     if (s.status === "submitted" || s.status === "reviewing") await sb.from("brand_submissions").update({ status: "in_production" }).eq("id", s.id);
     await refresh("brands", { edit: slug });
+  }
+
+  /* ---------- 브랜드 CI ---------- */
+  function tCi(el) {
+    el.innerHTML = `
+      <p class="muted" style="margin-bottom:14px">판매자가 AI로 만든 브랜드 CI입니다. ‘검토 요청’ 건을 열어 다듬고, 확정한 뒤 ‘브랜드 페이지에 적용’을 누르세요.
+        AI 생성에는 Supabase Secrets 의 <code>GEMINI_API_KEY</code> 가 필요합니다.</p>
+      ${S.cis.length ? S.cis.map((c) => {
+        const s = c.selected || {}, logo = s.logo ? CI.sanitizeSvg(s.logo.svg) : "";
+        return `<div class="adm-row" style="display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:center">
+          <div class="logo-prev" style="aspect-ratio:5/3;padding:4px">${logo || `<span class="muted" style="font-size:.8rem">로고 없음</span>`}</div>
+          <span><b>${esc(s.name || c.brand_name || "이름 미정")}</b> <span class="muted">· ${esc(sellerName(c.seller_id))}</span><br />
+            <span class="muted" style="font-size:.85rem">${esc(s.story?.slogan || "")} · AI ${c.ai_uses}/${c.ai_limit}회 · ${CK.dateFmt(c.updated_at)}${c.brand_slug ? ` · 브랜드 페이지: ${esc(c.brand_slug)}` : ""}</span></span>
+          <span class="btns"><span class="pill p-${esc(c.status)}">${esc(CI.STATUS[c.status])}</span>
+            <a class="btn btn-ghost btn-sm" href="brand-guide.html?id=${c.id}" target="_blank">가이드북</a>
+            <a class="btn btn-primary btn-sm" href="brand-studio.html?id=${c.id}">열기</a></span>
+        </div>`;
+      }).join("") : `<div class="panel empty">아직 브랜드 CI가 없습니다.</div>`}`;
+    CI.ensureFonts(S.cis.flatMap((c) => (c.selected?.logo ? CI.fontsInSvg(CI.sanitizeSvg(c.selected.logo.svg)).map((f) => f.family) : [])));
   }
 
   /* ---------- 브랜드 페이지 ---------- */

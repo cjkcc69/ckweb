@@ -47,3 +47,46 @@
   .admin-grid { grid-template-columns: 1fr; }
 }
 input[type="color"] { height: 46px; padding: 4px 6px; cursor: pointer; }
+
+/* ---------- 브랜드 CI 스튜디오 ---------- */
+.ci-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+.pill.p-draft { background: #eef1f6; color: var(--muted); }
+.pill.p-final { background: #e6f6ec; color: #1b8a4b; }
+.ci-steps { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 18px; padding-bottom: 4px; position: sticky; top: 64px; background: var(--bg, #fff); z-index: 5; padding-top: 8px; }
+.ci-steps a { white-space: nowrap; font-size: .88rem; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+.ci-steps a b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bg-soft); font-size: .75rem; margin-right: 6px; }
+.ci-steps a.done { color: #1b6b3f; border-color: #bfe5cd; background: #f1fbf4; }
+.ci-steps a.done b { background: #1b8a4b; color: #fff; }
+.ci-sec { margin-bottom: 18px; scroll-margin-top: 120px; }
+.ci-sec h2 { font-size: 1.2rem; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.ci-sec .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-size: .85rem; }
+.ci-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.ci-gen { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ci-gen input { width: 240px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .88rem; }
+.ci-label { font-weight: 700; font-size: .9rem; margin: 16px 0 8px; }
+.ci-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ci-opt { border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; background: #fff; }
+.ci-opt.wide { grid-column: 1 / -1; }
+.ci-opt h4 { font-size: 1.02rem; }
+.ci-opt .btn { align-self: flex-start; margin-top: auto; }
+.ci-opt ul { padding-left: 18px; line-height: 1.7; }
+.ci-opt .slogan { font-weight: 700; color: var(--accent); }
+.ci-chosen { border-top: 1px dashed var(--border); margin-top: 16px; }
+.pre { white-space: pre-line; }
+.chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--bg-soft); font-size: .8rem; margin: 2px 4px 2px 0; }
+.swatches { display: flex; height: 54px; border-radius: 10px; overflow: hidden; }
+.swatches span { flex: 1; }
+.color-edit { display: flex; gap: 12px; flex-wrap: wrap; }
+.color-edit label { display: flex; gap: 8px; align-items: center; font-size: .85rem; }
+.color-edit input[type="color"] { width: 46px; height: 46px; padding: 2px; border-radius: 10px; }
+.logo-prev { background: #fff; border-radius: 12px; padding: 10px; display: grid; place-items: center; border: 1px solid var(--border); }
+.logo-prev svg { width: 100%; height: auto; max-height: 220px; display: block; }
+.logo-prev.dark { border-color: transparent; margin-top: 6px; }
+.logo-prev.rev svg { filter: brightness(0) invert(1); }
+.logo-final { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
+.logo-final .logo-prev.dark { margin-top: 0; }
+.ci-check { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; }
+.ci-check li { color: var(--muted); }
+.ci-check li.ok { color: var(--text); }
+.ci-admin { border: 2px solid #c9d6ff; background: #f7f9ff; margin-bottom: 16px; }
+@media (max-width: 700px) { .ci-gen input { width: 100%; } .logo-final { grid-template-columns: 1fr; } .ci-steps { top: 56px; } }

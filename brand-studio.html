@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>브랜드 CI 스튜디오 | CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#2f5bea" />
+  <link rel="stylesheet" href="assets/partner.css" />
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head" style="padding:40px 0 10px">
+      <div class="container">
+        <p class="muted" id="crumb" style="font-size:.9rem"><a href="seller.html?tab=ci"><u>판매자 센터</u></a> › 브랜드 CI 스튜디오</p>
+        <h1 id="title">브랜드 CI 스튜디오</h1>
+        <p>AI와 함께 브랜드 이름·정체성·스토리·말투·컬러·로고를 만들고, CK가 다듬어 확정합니다.</p>
+      </div>
+    </div>
+    <div class="container" id="root" style="padding-bottom:80px"><p class="empty">불러오는 중…</p></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/ci.js"></script>
+  <script>
+  (function () {
+    const { esc } = CK;
+    const root = document.getElementById("root");
+    const id = new URLSearchParams(location.search).get("id");
+    let user, ci, isAdmin = false, sub = null, saveTimer;
+    const CATS = ["뷰티", "식품", "생활용품", "반려동물용품", "기타"];
+    const lines = (v) => String(v || "").split("\n").map((s) => s.trim()).filter(Boolean);
+    const commas = (v) => String(v || "").split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+    const editable = () => isAdmin || ci.status === "draft";
+    const sel = () => (ci.selected = ci.selected || {});
+
+    const STEPS = [
+      ["interview", "인터뷰"], ["names", "네이밍"], ["identity", "정체성"], ["story", "스토리"],
+      ["tone", "톤 앤 보이스"], ["visual", "컬러 · 서체"], ["logos", "로고"], ["finish", "확인 · 검토 요청"],
+    ];
+    const INFO = {
+      names: "제품과 분위기에 맞는 이름 후보를 받아 보세요. 이미 이름이 있으면 건너뛰어도 됩니다.",
+      identity: "브랜드가 왜 존재하고 누구에게 어떤 가치를 주는지 정리합니다. 나머지 결과물의 기준이 됩니다.",
+      story: "브랜드 소개 페이지와 상세페이지에 쓸 이야기와 슬로건입니다.",
+      tone: "상세페이지·SNS·고객 응대에서 일관되게 쓸 말투입니다.",
+      visual: "브랜드 컬러 5색과 제목·본문 서체 조합입니다.",
+      logos: "확정한 이름·컬러·서체를 반영해 로고 시안을 만듭니다. 컬러와 서체를 먼저 고르면 더 잘 맞습니다.",
+    };
+
+    async function load() {
+      if (!CK.configured) { root.innerHTML = CK.setupNotice("브랜드 CI 스튜디오"); return; }
+      user = await CK.getUser();
+      if (!user) { location.replace("login.html?next=" + encodeURIComponent(location.pathname.slice(1) + location.search)); return; }
+      isAdmin = await CK.isAdmin();
+      if (isAdmin) document.getElementById("crumb").innerHTML = `<a href="admin.html?tab=ci"><u>관리자</u></a> › 브랜드 CI 스튜디오`;
+      const { data } = await CK.sb.from("brand_ci").select("*").eq("id", id).maybeSingle();
+      if (!data) { root.innerHTML = `<div class="notice">브랜드 CI를 찾을 수 없습니다. <a href="seller.html?tab=ci"><u>판매자 센터로</u></a></div>`; return; }
+      ci = data;
+      if (ci.submission_id) sub = (await CK.sb.from("brand_submissions").select("*").eq("id", ci.submission_id).maybeSingle()).data;
+      render();
+    }
+
+    /* ---------- 저장 ---------- */
+    async function save(patch, quiet) {
+      if (!editable()) return;
+      const row = { selected: ci.selected, interview: ci.interview, brand_name: ci.brand_name, ...(patch || {}) };
+      const st = document.getElementById("savestate");
+      if (st) st.textContent = "저장 중…";
+      const { data, error } = await CK.sb.from("brand_ci").update(row).eq("id", ci.id).select("*").maybeSingle();
+      if (error || !data) { if (st) st.textContent = "저장 실패"; if (!quiet) alert("저장하지 못했습니다: " + (error?.message || "권한이 없습니다.")); return false; }
+      ci = { ...ci, ...data };
+      if (st) st.textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+      return true;
+    }
+    const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(null, true), 700); };
+
+    /* ---------- 화면 ---------- */
+    function render() {
+      const s = sel();
+      document.getElementById("title").textContent = `${s.name || ci.brand_name || "새 브랜드"} — 브랜드 CI`;
+      CI.ensureFonts([s.fonts?.heading, s.fonts?.body].filter(Boolean));
+      const left = Math.max(0, ci.ai_limit - ci.ai_uses);
+      root.innerHTML = `
+        <div class="ci-bar">
+          <span><span class="pill p-${esc(ci.status)}">${esc(CI.STATUS[ci.status])}</span>
+            <span class="muted" style="margin-left:8px">AI 생성 ${isAdmin ? `${ci.ai_uses}/${ci.ai_limit}회 사용 (관리자는 차감 없음)` : `<b>${left}</b>회 남음 (총 ${ci.ai_limit}회)`}</span></span>
+          <span class="btns"><span class="muted" id="savestate" style="font-size:.85rem"></span>
+            <a class="btn btn-ghost btn-sm" href="brand-guide.html?id=${ci.id}" target="_blank">📘 가이드북 보기</a></span>
+        </div>
+        ${ci.feedback ? `<div class="feedback" style="margin-bottom:14px">💬 CK 안내: ${esc(ci.feedback)}</div>` : ""}
+        ${!editable() ? `<div class="state wait">검토 요청을 보냈습니다. CK가 확인하는 동안에는 수정할 수 없어요. 고칠 부분이 있으면 CK가 다시 열어 드립니다.</div>` : ""}
+        ${isAdmin ? adminPanel() : ""}
+        <nav class="ci-steps">${STEPS.map(([k, l], i) => `<a href="#s-${k}" class="${done(k) ? "done" : ""}"><b>${i + 1}</b>${l}</a>`).join("")}</nav>
+        <div id="s-interview" class="panel ci-sec">${interviewHtml()}</div>
+        ${["names", "identity", "story", "tone", "visual", "logos"].map((k, i) => `<div id="s-${k}" class="panel ci-sec">${sectionHtml(k, i + 2)}</div>`).join("")}
+        <div id="s-finish" class="panel ci-sec">${finishHtml()}</div>`;
+      bind();
+    }
+    function done(k) {
+      const s = sel(), i = ci.interview || {};
+      return ({ interview: !!(i.product || i.target), names: !!s.name, identity: !!s.identity, story: !!s.story, tone: !!s.tone,
+        visual: !!(s.palette && s.fonts), logos: !!s.logo, finish: ci.status !== "draft" })[k];
+    }
+    const dis = () => (editable() ? "" : "disabled");
+
+    function interviewHtml() {
+      const i = ci.interview || {};
+      const f = (name, label, ph, ta) => `<label>${label}${ta ? `<textarea name="${name}" placeholder="${esc(ph)}" ${dis()}>${esc(i[name] || "")}</textarea>` : `<input name="${name}" placeholder="${esc(ph)}" value="${esc(i[name] || "")}" ${dis()} />`}</label>`;
+      return `
+        <h2><span class="num">1</span>브랜드 인터뷰</h2>
+        <p class="muted">자세히 적을수록 AI 결과가 좋아집니다. ${sub ? `연결된 신청: <b>${esc(sub.brand_name)} · ${esc(sub.product_name)}</b> (제품 설명도 함께 참고합니다)` : ""}</p>
+        <form class="form" id="iv">
+          <div class="row-2">
+            <label>브랜드명 <span class="muted" style="font-weight:400">(정하지 않았으면 비워 두세요)</span><input name="brand_name" value="${esc(ci.brand_name || "")}" ${dis()} /></label>
+            <label>카테고리<select name="category" ${dis()}>${CATS.map((c) => `<option ${c === (i.category || sub?.category) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+          </div>
+          ${f("product", "어떤 제품·서비스인가요? *", "예: 자연 유래 성분의 촉촉한 글로이 립 틴트", false)}
+          <div class="row-2">${f("target", "주요 고객은 누구인가요? *", "예: 데일리 메이크업을 즐기는 20~30대 직장인", false)}${f("price", "가격대", "예: 1만 원대 초반", false)}</div>
+          ${f("problem", "고객의 어떤 불편이나 바람을 해결하나요?", "예: 오래 발라도 입술이 건조해지지 않는 틴트를 원함", true)}
+          <div class="row-2">${f("feel", "원하는 느낌 · 키워드", "예: 맑은, 산뜻한, 친근한, 세련된", false)}${f("competitors", "참고하거나 경쟁하는 브랜드", "예: OO처럼 친근하지만 더 고급스럽게", false)}</div>
+          ${f("origin", "브랜드를 시작한 이유 · 담고 싶은 이야기", "예: 민감한 입술 때문에 직접 만들게 됨", true)}
+          ${f("extra", "그 밖의 요청", "예: 영문 이름이면 좋겠어요, 동물 모티프는 피해 주세요", false)}
+          ${editable() ? `<button class="btn btn-primary" style="justify-self:start">인터뷰 저장</button>` : ""}
+          <p class="form-msg" id="ivmsg"></p>
+        </form>`;
+    }
+
+    function sectionHtml(k, n) {
+      const d = (ci.drafts || {})[k];
+      const has = Array.isArray(d) ? d.length : (d?.palettes?.length || d?.fonts?.length);
+      return `
+        <div class="ci-head">
+          <div><h2><span class="num">${n}</span>${STEPS.find((s) => s[0] === k)[1]}</h2><p class="muted">${INFO[k]}</p></div>
+          ${editable() ? `<div class="ci-gen">
+            <input data-ins="${k}" placeholder="요청사항 (선택) 예: 더 고급스럽게" maxlength="300" />
+            <button class="btn btn-accent btn-sm" data-gen="${k}">✨ AI로 ${has ? "다시 " : ""}생성</button></div>` : ""}
+        </div>
+        <p class="form-msg" id="gm-${k}"></p>
+        ${has ? `<p class="ci-label">AI 후보 <span class="muted">· ${CK.dateFmt((ci.drafts || {})[k + "_at"])}</span></p><div class="ci-opts">${optionsHtml(k, d)}</div>` : ""}
+        <div class="ci-chosen">${chosenHtml(k)}</div>`;
+    }
+
+    /* ---------- AI 후보 ---------- */
+    const pickBtn = (k, i, extra = "") => (editable() ? `<button class="btn btn-ghost btn-sm" data-pick="${k}" data-i="${i}" ${extra}>이 안 선택</button>` : "");
+    const chips = (a) => (a || []).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+    function optionsHtml(k, d) {
+      if (k === "names") return d.map((o, i) => `<div class="ci-opt"><h4>${esc(o.name)} <span class="muted" style="font-weight:400">${esc(o.romanized)}</span></h4><p>${esc(o.meaning)}</p><p class="muted">${esc(o.style)}</p>${pickBtn(k, i)}</div>`).join("");
+      if (k === "identity") return d.map((o, i) => `<div class="ci-opt wide"><h4>${esc(o.direction || "안 " + (i + 1))}</h4>
+        <p><b>미션</b> ${esc(o.mission)}</p><p><b>비전</b> ${esc(o.vision)}</p>
+        <p><b>핵심 가치</b> ${o.values.map((v) => `${esc(v.title)} — ${esc(v.desc)}`).join(" / ")}</p>
+        <p><b>포지셔닝</b> ${esc(o.positioning)}</p><p><b>타깃</b> ${esc(o.target)}</p><p>${chips(o.keywords)} ${chips(o.personality)}</p>${pickBtn(k, i)}</div>`).join("");
+      if (k === "story") return d.map((o, i) => `<div class="ci-opt wide"><h4>${esc(o.title)}</h4><p class="slogan">“${esc(o.slogan)}”</p><p class="pre">${esc(o.story)}</p>${pickBtn(k, i)}</div>`).join("");
+      if (k === "tone") return d.map((o, i) => `<div class="ci-opt wide"><h4>${esc(o.summary)}</h4><p>${chips(o.traits)}</p>
+        <div class="row-2"><div><b>이렇게 써요</b><ul>${o.do.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div><b>이렇게 쓰지 않아요</b><ul>${o.dont.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+        <p class="muted pre">${esc(o.samples.sns_post)}</p>${pickBtn(k, i)}</div>`).join("");
+      if (k === "visual") {
+        CI.ensureFonts((d.fonts || []).flatMap((f) => [f.heading, f.body]));
+        const nm = sel().name || ci.brand_name || "브랜드";
+        return `${(d.palettes || []).map((p, i) => `<div class="ci-opt"><h4>${esc(p.name)}</h4><div class="swatches">${p.colors.map((c) => `<span style="background:${esc(c.hex)}" title="${esc(c.name)} ${esc(c.hex)}"></span>`).join("")}</div><p class="muted">${esc(p.mood)}</p>${pickBtn("palette", i)}</div>`).join("")}
+          ${(d.fonts || []).map((f, i) => `<div class="ci-opt"><p style="font-family:'${esc(f.heading)}';font-size:1.6rem;font-weight:700;line-height:1.3">${esc(nm)}</p><p style="font-family:'${esc(f.body)}'">일상을 새롭게 하는 브랜드 이야기</p><p class="muted">${esc(f.heading)} + ${esc(f.body)} · ${esc(f.reason)}</p>${pickBtn("fonts", i)}</div>`).join("")}`;
+      }
+      if (k === "logos") {
+        CI.ensureFonts(d.flatMap((l) => CI.fontsInSvg(CI.sanitizeSvg(l.svg)).map((f) => f.family)));
+        const bg = CI.colorOf(sel(), "primary", "#2f5bea");
+        return d.map((l, i) => `<div class="ci-opt"><div class="logo-prev">${CI.sanitizeSvg(l.svg)}</div><div class="logo-prev dark rev" style="background:${esc(bg)}">${CI.sanitizeSvg(l.svg)}</div><h4>${esc(l.type)}</h4><p class="muted">${esc(l.concept)}</p>${pickBtn(k, i)}</div>`).join("");
+      }
+      return "";
+    }
+
+    /* ---------- 고른 안 (직접 고치기) ---------- */
+    function chosenHtml(k) {
+      const s = sel(), D = dis();
+      const empty = (t) => `<p class="ci-label">선택한 안</p><p class="muted">${t}</p>`;
+      if (k === "names") return `<p class="ci-label">확정할 이름</p><div class="row-2"><label>브랜드명<input data-f="name" value="${esc(s.name || ci.brand_name || "")}" ${D} /></label><label>영문 표기<input data-f="name_en" value="${esc(s.name_en || "")}" ${D} /></label></div>`;
+      if (k === "identity") { const o = s.identity; if (!o) return empty("AI 후보에서 고르거나, 생성 후 직접 고쳐 쓰세요.");
+        return `<p class="ci-label">선택한 안 (직접 고칠 수 있어요)</p><div class="form">
+          <label>미션<input data-f="identity.mission" value="${esc(o.mission)}" ${D} /></label><label>비전<input data-f="identity.vision" value="${esc(o.vision)}" ${D} /></label>
+          <label>핵심 가치 <span class="muted" style="font-weight:400">(한 줄에 하나, “가치: 설명”)</span><textarea data-f="identity.values" ${D}>${esc((o.values || []).map((v) => `${v.title}: ${v.desc}`).join("\n"))}</textarea></label>
+          <label>포지셔닝<textarea data-f="identity.positioning" ${D}>${esc(o.positioning)}</textarea></label><label>타깃<textarea data-f="identity.target" ${D}>${esc(o.target)}</textarea></label>
+          <div class="row-2"><label>키워드 (쉼표로 구분)<input data-f="identity.keywords" value="${esc((o.keywords || []).join(", "))}" ${D} /></label><label>브랜드 성격 (쉼표로 구분)<input data-f="identity.personality" value="${esc((o.personality || []).join(", "))}" ${D} /></label></div></div>`; }
+      if (k === "story") { const o = s.story; if (!o) return empty("AI 후보에서 고르세요.");
+        return `<p class="ci-label">선택한 안 (직접 고칠 수 있어요)</p><div class="form"><div class="row-2"><label>제목<input data-f="story.title" value="${esc(o.title)}" ${D} /></label><label>슬로건<input data-f="story.slogan" value="${esc(o.slogan)}" ${D} /></label></div><label>스토리<textarea data-f="story.story" style="min-height:220px" ${D}>${esc(o.story)}</textarea></label></div>`; }
+      if (k === "tone") { const o = s.tone; if (!o) return empty("AI 후보에서 고르세요.");
+        return `<p class="ci-label">선택한 안 (직접 고칠 수 있어요)</p><div class="form"><label>톤 요약<input data-f="tone.summary" value="${esc(o.summary)}" ${D} /></label>
+          <label>말투 특징 (한 줄에 하나)<textarea data-f="tone.traits" ${D}>${esc((o.traits || []).join("\n"))}</textarea></label>
+          <div class="row-2"><label>이렇게 써요<textarea data-f="tone.do" ${D}>${esc((o.do || []).join("\n"))}</textarea></label><label>이렇게 쓰지 않아요<textarea data-f="tone.dont" ${D}>${esc((o.dont || []).join("\n"))}</textarea></label></div>
+          <label>상세페이지 예시<textarea data-f="tone.samples.product_intro" ${D}>${esc(o.samples?.product_intro)}</textarea></label>
+          <label>SNS 게시글 예시<textarea data-f="tone.samples.sns_post" ${D}>${esc(o.samples?.sns_post)}</textarea></label>
+          <label>고객 응대 예시<textarea data-f="tone.samples.customer_reply" ${D}>${esc(o.samples?.customer_reply)}</textarea></label></div>`; }
+      if (k === "visual") {
+        const p = s.palette, f = s.fonts;
+        const opts = (v) => Object.keys(CI.FONTS).map((x) => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("");
+        const dark = CI.colorOf(s, "dark"), light = CI.colorOf(s, "light"), ratio = dark && light ? CI.contrast(dark, light) : 0;
+        return `<p class="ci-label">선택한 컬러 · 서체</p>
+          ${p ? `<div class="color-edit">${p.colors.map((c, i) => `<label><input type="color" data-color="${i}" value="${esc(c.hex)}" ${D} /><span>${esc(CI.ROLE[c.role] || c.role)}<br /><small class="muted">${esc(c.hex)}</small></span></label>`).join("")}</div>
+            ${ratio ? `<p class="muted" style="font-size:.85rem">글자·배경 대비 ${ratio.toFixed(1)} : 1 ${ratio >= 4.5 ? "✅ 읽기 좋아요" : "⚠ 4.5 이상을 권장합니다"}</p>` : ""}` : `<p class="muted">컬러 팔레트를 고르세요.</p>`}
+          <div class="row-2" style="margin-top:10px"><label>제목 서체<select data-font="heading" ${D}><option value="">선택</option>${opts(f?.heading)}</select></label><label>본문 서체<select data-font="body" ${D}><option value="">선택</option>${opts(f?.body)}</select></label></div>`;
+      }
+      if (k === "logos") { const l = s.logo; if (!l) return empty("로고 시안을 고르세요.");
+        return `<p class="ci-label">선택한 로고</p><div class="logo-final"><div class="logo-prev">${CI.sanitizeSvg(l.svg)}</div><div class="logo-prev dark rev" style="background:${esc(CI.colorOf(s, "primary", "#2f5bea"))}">${CI.sanitizeSvg(l.svg)}</div></div>
+          <p class="muted" style="font-size:.9rem">${esc(l.type)} · ${esc(l.concept)}</p>
+          <div class="btns"><button class="btn btn-ghost btn-sm" data-dl="svg">SVG 받기</button><button class="btn btn-ghost btn-sm" data-dl="png">PNG 받기</button>${editable() ? `<button class="btn btn-ghost btn-sm" id="svgedit">SVG 코드 직접 고치기</button>` : ""}</div>
+          <div id="svgbox"></div>`; }
+      return "";
+    }
+
+    function finishHtml() {
+      const s = sel(), checks = [["인터뷰", done("interview")], ["이름", done("names")], ["정체성", done("identity")], ["스토리 · 슬로건", done("story")], ["톤 앤 보이스", done("tone")], ["컬러 · 서체", done("visual")], ["로고", done("logos")]];
+      const nm = s.name || ci.brand_name || "";
+      return `
+        <h2><span class="num">8</span>확인 · 검토 요청</h2>
+        <ul class="ci-check">${checks.map(([l, ok]) => `<li class="${ok ? "ok" : ""}">${ok ? "✅" : "⬜"} ${l}</li>`).join("")}</ul>
+        <div class="feedback" style="margin:14px 0">
+          <b>상표 확인</b> — AI가 만든 이름·로고도 이미 등록된 상표와 겹칠 수 있습니다.
+          <a href="${CI.KIPRIS}" target="_blank" rel="noopener"><u>특허청 키프리스(KIPRIS)</u></a>에서 <b>${esc(nm || "브랜드명")}</b>을(를) 상표로 검색해 비슷한 이름이 같은 상품 분류에 있는지 확인해 주세요. 정식 사용 전에는 상표 출원을 권장합니다.
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="tm" ${s.trademark_checked ? "checked" : ""} ${dis()} /> 키프리스에서 상표 검색을 해 보았습니다.</label>
+          <p class="muted" style="font-size:.85rem;margin-top:6px">AI가 만든 결과물은 저작권 보호가 제한될 수 있고, 다른 결과물과 비슷할 수 있습니다. 내용과 표현은 직접 확인하고 다듬어 사용해 주세요.</p>
+        </div>
+        ${!isAdmin && ci.status === "draft" ? `<button class="btn btn-primary" id="submit">CK에 검토 요청하기</button><p class="form-msg" id="fmsg"></p>` : ""}
+        ${ci.status === "final" ? `<div class="state ok">🎉 CK가 확정한 브랜드 CI입니다. <a href="brand-guide.html?id=${ci.id}" target="_blank"><u>가이드북</u></a>에서 로고 파일을 받으세요.</div>` : ""}`;
+    }
+
+    function adminPanel() {
+      return `
+        <form class="panel form ci-admin" id="adm">
+          <b>관리자</b>
+          <div class="row-2">
+            <label>상태<select name="status">${Object.entries(CI.STATUS).map(([k, v]) => `<option value="${k}" ${k === ci.status ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+            <label>AI 생성 한도 (현재 ${ci.ai_uses}회 사용)<input name="ai_limit" type="number" min="0" max="500" value="${ci.ai_limit}" /></label>
+          </div>
+          <label>판매자에게 보일 안내<input name="feedback" value="${esc(ci.feedback)}" placeholder="예: 로고 시안 2번을 바탕으로 다듬었어요." /></label>
+          <div class="btns"><button class="btn btn-primary btn-sm">저장</button>
+            <button type="button" class="btn btn-accent btn-sm" id="apply">브랜드 페이지에 적용</button>
+            ${ci.brand_slug ? `<a class="btn btn-ghost btn-sm" href="admin.html?tab=brands" >브랜드 페이지 편집</a><a class="btn btn-ghost btn-sm" href="brand.html?b=${encodeURIComponent(ci.brand_slug)}" target="_blank">미리보기</a>` : ""}</div>
+          <p class="muted" style="font-size:.85rem">‘작성 중’으로 바꾸면 판매자가 다시 고칠 수 있습니다. ‘브랜드 페이지에 적용’은 이름·슬로건·스토리·컬러·로고를 브랜드 소개 페이지(비공개 상태)에 넣습니다.</p>
+          <p class="form-msg" id="amsg"></p>
+        </form>`;
+    }
+
+    /* ---------- 동작 ---------- */
+    function setPath(obj, path, val) { const ks = path.split("."); let o = obj; ks.slice(0, -1).forEach((k) => (o = o[k] = o[k] || {})); o[ks.at(-1)] = val; }
+    function bind() {
+      const iv = document.getElementById("iv");
+      iv?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(iv));
+        if (!v.product?.trim() || !v.target?.trim()) { const m = document.getElementById("ivmsg"); m.className = "form-msg err"; m.textContent = "제품과 주요 고객은 꼭 적어 주세요."; return; }
+        ci.brand_name = v.brand_name.trim(); delete v.brand_name;
+        ci.interview = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x).trim()]));
+        if (await save()) { render(); location.hash = "#s-names"; }
+      });
+      root.querySelectorAll("[data-gen]").forEach((b) => (b.onclick = () => generate(b.dataset.gen)));
+      root.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => pick(b.dataset.pick, +b.dataset.i)));
+      root.querySelectorAll("[data-f]").forEach((el) => el.addEventListener("input", () => {
+        const f = el.dataset.f, v = el.value, s = sel();
+        if (f === "identity.values") setPath(s, f, lines(v).map((l) => { const [t, ...r] = l.split(/[:：]/); return { title: t.trim(), desc: r.join(":").trim() }; }));
+        else if (/identity\.(keywords|personality)/.test(f)) setPath(s, f, commas(v));
+        else if (/tone\.(traits|do|dont)$/.test(f)) setPath(s, f, lines(v));
+        else setPath(s, f, v);
+        if (f === "name") ci.brand_name = v.trim();
+        saveSoon();
+      }));
+      root.querySelectorAll("[data-color]").forEach((el) => el.addEventListener("change", () => { sel().palette.colors[+el.dataset.color].hex = el.value; save(null, true).then(render); }));
+      root.querySelectorAll("[data-font]").forEach((el) => el.addEventListener("change", () => { const s = sel(); s.fonts = { ...(s.fonts || {}), [el.dataset.font]: el.value, reason: s.fonts?.reason || "" }; CI.ensureFonts([el.value]); save(null, true); }));
+      root.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = () => dl(b.dataset.dl, b)));
+      const se = document.getElementById("svgedit");
+      if (se) se.onclick = () => {
+        document.getElementById("svgbox").innerHTML = `<textarea id="svgcode" style="width:100%;min-height:200px;font-family:monospace;font-size:.8rem;margin-top:8px">${esc(sel().logo.svg)}</textarea><button class="btn btn-primary btn-sm" id="svgsave" style="margin-top:6px">적용</button>`;
+        document.getElementById("svgsave").onclick = async () => {
+          const clean = CI.sanitizeSvg(document.getElementById("svgcode").value);
+          if (!clean) return alert("SVG 코드가 올바르지 않습니다.");
+          sel().logo.svg = clean; if (await save()) render();
+        };
+      };
+      const tm = document.getElementById("tm");
+      if (tm) tm.onchange = () => { sel().trademark_checked = tm.checked; save(null, true); };
+      const sb = document.getElementById("submit");
+      if (sb) sb.onclick = submit;
+      const adm = document.getElementById("adm");
+      if (adm) {
+        adm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const v = Object.fromEntries(new FormData(adm));
+          const m = document.getElementById("amsg");
+          const { error } = await CK.sb.from("brand_ci").update({ status: v.status, feedback: v.feedback.trim(), ai_limit: parseInt(v.ai_limit) || 0, selected: ci.selected, interview: ci.interview, brand_name: ci.brand_name }).eq("id", ci.id);
+          if (error) { m.className = "form-msg err"; m.textContent = error.message; return; }
+          await load();
+        });
+        document.getElementById("apply").onclick = applyToBrand;
+      }
+    }
+
+    async function generate(k) {
+      const m = document.getElementById("gm-" + k), btn = root.querySelector(`[data-gen="${k}"]`);
+      const ins = root.querySelector(`[data-ins="${k}"]`)?.value || "";
+      if (!(ci.interview || {}).product && !sub) { m.className = "form-msg err"; m.textContent = "먼저 1단계 인터뷰를 저장해 주세요."; return; }
+      btn.disabled = true; m.className = "form-msg"; m.textContent = "AI가 만드는 중입니다… (10~40초 정도 걸려요)";
+      try {
+        await save(null, true);
+        const out = await CK.fn("brand-ai", { ciId: ci.id, section: k, instruction: ins });
+        ci.drafts = { ...(ci.drafts || {}), [k]: out.result, [k + "_at"]: new Date().toISOString() };
+        ci.ai_uses = out.aiUses; ci.ai_limit = out.aiLimit;
+        render(); location.hash = ""; location.hash = "#s-" + k;
+      } catch (e) { m.className = "form-msg err"; m.textContent = e.message; btn.disabled = false; }
+    }
+
+    async function pick(k, i) {
+      const d = ci.drafts || {}, s = sel();
+      const copy = (x) => JSON.parse(JSON.stringify(x));
+      if (k === "names") { s.name = d.names[i].name; s.name_en = d.names[i].romanized; ci.brand_name = s.name; }
+      else if (k === "palette") s.palette = copy(d.visual.palettes[i]);
+      else if (k === "fonts") s.fonts = copy(d.visual.fonts[i]);
+      else if (k === "logos") s.logo = { ...copy(d.logos[i]), svg: CI.sanitizeSvg(d.logos[i].svg) };
+      else s[k] = copy(d[k][i]);
+      if (await save()) { const y = scrollY; render(); scrollTo(0, y); }
+    }
+
+    async function dl(kind, btn) {
+      const s = sel(), base = CI.fileBase(s, ci);
+      btn.disabled = true;
+      try {
+        if (kind === "svg") CI.download(await CI.embedFonts(s.logo.svg), `${base}-logo.svg`, "image/svg+xml");
+        else CI.download(await CI.svgToPng(s.logo.svg, 1600), `${base}-logo.png`);
+      } catch (e) { alert(e.message); }
+      btn.disabled = false;
+    }
+
+    async function submit() {
+      const m = document.getElementById("fmsg"), s = sel();
+      const missing = ["interview", "names", "identity", "story", "visual", "logos"].filter((k) => !done(k));
+      if (missing.length) { m.className = "form-msg err"; m.textContent = "아직 고르지 않은 항목이 있어요: " + missing.map((k) => STEPS.find((x) => x[0] === k)[1]).join(", "); return; }
+      if (!s.trademark_checked) { m.className = "form-msg err"; m.textContent = "키프리스 상표 검색 확인에 체크해 주세요."; return; }
+      if (!confirm("검토 요청을 보내면 CK가 확인하는 동안 수정할 수 없어요. 보낼까요?")) return;
+      if (await save({ status: "submitted" })) {
+        CK.sendForm(`[CK 브랜드 CI 검토 요청] ${s.name || ci.brand_name}`, { "브랜드": s.name || ci.brand_name, "슬로건": s.story?.slogan || "", "관리 링크": location.origin + "/brand-studio.html?id=" + ci.id }).catch(() => {});
+        render();
+      }
+    }
+
+    // 관리자: 확정한 CI를 브랜드 소개 페이지에 넣기
+    async function applyToBrand() {
+      const s = sel(), m = document.getElementById("amsg");
+      if (!s.palette || !s.story) { m.className = "form-msg err"; m.textContent = "스토리와 컬러를 먼저 고르세요."; return; }
+      m.className = "form-msg"; m.textContent = "적용 중…";
+      try {
+        let logo_image = "";
+        if (s.logo?.svg) {
+          const svg = await CI.embedFonts(s.logo.svg);
+          const path = `${user.id}/ci-${ci.id.slice(0, 8)}-${Date.now()}.svg`;
+          const up = await CK.sb.storage.from("brand-media").upload(path, new Blob([svg], { type: "image/svg+xml" }), { contentType: "image/svg+xml" });
+          if (up.error) throw up.error;
+          logo_image = CK.sb.storage.from("brand-media").getPublicUrl(path).data.publicUrl;
+        }
+        const name = s.name || ci.brand_name;
+        const patch = {
+          name, tagline: s.story.slogan || "", intro: (s.story.story || "").split(/\n\s*\n/)[0] || s.story.story,
+          theme: { primary: CI.colorOf(s, "primary", "#2f5bea"), accent: CI.colorOf(s, "accent", CI.colorOf(s, "secondary", "#e4577e")) },
+          ...(logo_image ? { logo_image } : {}),
+        };
+        let slug = ci.brand_slug;
+        if (!slug && ci.submission_id) slug = (await CK.sb.from("brands").select("slug").eq("submission_id", ci.submission_id).maybeSingle()).data?.slug;
+        if (slug) {
+          const { error } = await CK.sb.from("brands").update(patch).eq("slug", slug);
+          if (error) throw error;
+        } else {
+          const base = (s.name_en || name || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 34) || "brand";
+          slug = base.length < 2 ? "brand-" + base : base;
+          const { data: ex } = await CK.sb.from("brands").select("slug").eq("slug", slug).maybeSingle();
+          if (ex) slug = (slug + "-" + Math.random().toString(36).slice(2, 6)).slice(0, 40);
+          const { error } = await CK.sb.from("brands").insert({ slug, ...patch, category: ci.interview?.category || sub?.category || "", seller_id: ci.seller_id, submission_id: ci.submission_id, is_published: false, highlights: [], sections: [], gallery: sub?.photos || [], hero_image: sub?.photos?.[0] || "", links: sub?.links || [] });
+          if (error) throw error;
+        }
+        await CK.sb.from("brand_ci").update({ brand_slug: slug }).eq("id", ci.id);
+        await load();
+        const mm = document.getElementById("amsg"); mm.className = "form-msg ok"; mm.textContent = "브랜드 페이지(비공개)에 적용했습니다. ‘브랜드 페이지 편집’에서 사진과 섹션을 다듬어 공개하세요.";
+      } catch (e) { m.className = "form-msg err"; m.textContent = "적용하지 못했습니다: " + (e.message || e); }
+    }
+
+    load();
+  })();
+  </script>
+</body>
+</html>

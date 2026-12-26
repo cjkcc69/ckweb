@@ -334,7 +334,7 @@ grant execute on function public.admin_settlement(date, date) to authenticated;
 
 -- 사진 저장소 (공개 버킷, 5MB 이하 이미지) ------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('brand-media', 'brand-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif'])
+values ('brand-media', 'brand-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists "brand-media 업로드" on storage.objects;
 drop policy if exists "brand-media 삭제" on storage.objects;
@@ -355,7 +355,10 @@ grant execute on function public.is_approved_seller() to authenticated;
 
 -- 8) API 접근 권한 (새 Supabase 프로젝트는 테이블을 자동으로 열어 주지 않음)
 --    실제로 어떤 행을 보고 바꿀 수 있는지는 위의 RLS 정책이 결정합니다.
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+-- 서버 함수(Edge Functions)가 쓰는 service_role 도 명시적으로 권한이 필요합니다
+grant select, insert, update, delete on all tables in schema public to service_role;
+alter default privileges in schema public grant select, insert, update, delete on tables to service_role;
 grant select on public.products, public.brands to anon;
 grant select, insert, update, delete on public.products, public.brands, public.orders, public.admins,
   public.sellers, public.brand_submissions, public.profiles to authenticated;
@@ -363,3 +366,83 @@ grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.is_approved_seller(), public.seller_sales(), public.admin_settlement(date, date) to authenticated;
 revoke execute on function public.decrement_stock(text, int) from public, anon, authenticated;
 grant execute on function public.decrement_stock(text, int) to service_role;
+
+-- =========================================================
+-- 9) 브랜드 CI 스튜디오 (AI로 브랜드 정체성·스토리·톤·컬러·로고 만들기)
+--    판매자가 초안을 만들고 → 검토 요청 → 관리자가 다듬어 확정
+--    drafts(AI 생성 결과)와 사용 횟수는 서버(brand-ai 함수)만 바꿀 수 있습니다.
+-- =========================================================
+create table if not exists public.brand_ci (
+  id             uuid primary key default gen_random_uuid(),
+  seller_id      uuid not null references public.sellers (user_id) on delete cascade,
+  submission_id  uuid references public.brand_submissions (id) on delete set null,
+  brand_slug     text references public.brands (slug) on delete set null,
+  brand_name     text not null default '',
+  interview      jsonb not null default '{}'::jsonb,  -- 브랜드 인터뷰 답변
+  drafts         jsonb not null default '{}'::jsonb,  -- AI가 만든 후보들 (섹션별)
+  selected       jsonb not null default '{}'::jsonb,  -- 고르고 다듬은 최종안
+  status         text not null default 'draft' check (status in ('draft','submitted','reviewing','final')),
+  feedback       text not null default '',             -- 판매자에게 보이는 안내
+  ai_uses        integer not null default 0,
+  ai_limit       integer not null default 30,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+create index if not exists brand_ci_seller_idx on public.brand_ci (seller_id, created_at desc);
+alter table public.brand_ci enable row level security;
+drop policy if exists "판매자 본인 CI 조회" on public.brand_ci;
+drop policy if exists "승인 판매자 CI 생성" on public.brand_ci;
+drop policy if exists "작성 중 CI 수정" on public.brand_ci;
+drop policy if exists "작성 중 CI 삭제" on public.brand_ci;
+drop policy if exists "관리자 CI 관리" on public.brand_ci;
+create policy "판매자 본인 CI 조회" on public.brand_ci for select using (auth.uid() = seller_id);
+create policy "승인 판매자 CI 생성" on public.brand_ci for insert
+  with check (auth.uid() = seller_id and public.is_approved_seller());
+create policy "작성 중 CI 수정" on public.brand_ci for update
+  using (auth.uid() = seller_id and status = 'draft') with check (auth.uid() = seller_id);
+create policy "작성 중 CI 삭제" on public.brand_ci for delete using (auth.uid() = seller_id and status = 'draft');
+create policy "관리자 CI 관리" on public.brand_ci for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.protect_ci_fields()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  new.updated_at := now();
+  -- 서버 함수(service_role)와 관리자는 모든 항목 변경 가능
+  if current_user not in ('authenticated', 'anon') or public.is_admin() then return new; end if;
+  if new.submission_id is not null and not exists (
+       select 1 from public.brand_submissions s where s.id = new.submission_id and s.seller_id = new.seller_id) then
+    raise exception '본인의 브랜드 신청만 연결할 수 있습니다.';
+  end if;
+  if tg_op = 'INSERT' then
+    if (select count(*) from public.brand_ci where seller_id = new.seller_id) >= 5 then
+      raise exception '브랜드 CI는 판매자당 5개까지 만들 수 있습니다. CK에 문의해 주세요.';
+    end if;
+    new.status := 'draft'; new.drafts := '{}'::jsonb; new.feedback := '';
+    new.ai_uses := 0; new.ai_limit := 30; new.brand_slug := null;
+  else
+    new.seller_id := old.seller_id; new.drafts := old.drafts; new.feedback := old.feedback;
+    new.ai_uses := old.ai_uses; new.ai_limit := old.ai_limit; new.brand_slug := old.brand_slug;
+    if not (old.status = 'draft' and new.status in ('draft', 'submitted')) then new.status := old.status; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists brand_ci_protect on public.brand_ci;
+create trigger brand_ci_protect before insert or update on public.brand_ci
+  for each row execute function public.protect_ci_fields();
+revoke execute on function public.protect_ci_fields() from public, anon, authenticated;
+
+-- AI 사용 횟수 차감/환불 (서버 함수 전용). 한도를 넘으면 null
+create or replace function public.ci_add_use(p_id uuid, p_delta int)
+returns integer language sql security definer set search_path = public as $$
+  update public.brand_ci set ai_uses = greatest(0, ai_uses + p_delta)
+  where id = p_id and (p_delta < 0 or ai_uses + p_delta <= ai_limit)
+  returning ai_uses;
+$$;
+revoke execute on function public.ci_add_use(uuid, int) from public, anon, authenticated;
+grant execute on function public.ci_add_use(uuid, int) to service_role;
+
+grant select, insert, update, delete on public.brand_ci to authenticated;
+
+-- 확정한 로고(SVG)를 브랜드 페이지에 쓰기 위해 SVG 업로드 허용
+update storage.buckets set allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml']
+where id = 'brand-media';
