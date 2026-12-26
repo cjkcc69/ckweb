@@ -1,6 +1,7 @@
 // =========================================================
 // content-ai : 투 트랙 콘텐츠 기획 (관리자 전용, Google Gemini)
-//   POST { action: "film_concept", ciId?, brandSlug?, aspect, hint?, people? }  AI 필름 콘셉트·장면 연출
+//   POST { action: "film_concept", ciId?, brandSlug?, aspect, hint?, people? }  AI 필름 콘셉트·작품 설정집·장면 연출
+//   POST { action: "film_bible",   itemId }                                     기존 필름 기획에 작품 설정집 추가 (저장까지)
 //   POST { action: "real_ideas",   ciId?, brandSlug?, hint?, count? }           재미있는 실사 숏폼 아이디어·대본
 //   POST { action: "check", texts: [] }                                          광고 금지 표현 검사
 // 필요한 비밀값: GEMINI_API_KEY (선택: GEMINI_MODEL)
@@ -75,19 +76,30 @@ async function brandBrief(admin: any, ciId: string, brandSlug: string) {
   return { text: lines.join("\n"), name: s.name || brand?.name || ci?.brand_name || "", slug };
 }
 
-function filmPrompt(brief: string, aspect: string, hint: string, people: boolean) {
-  return `이 브랜드의 '고급스럽고 아름다운, 상상력을 최대한 발휘한' AI 브랜드 필름(총 20~30초)을 기획하세요.
-- 장면 3~4개. 각 장면은 6~10초 길이의 끊김 없는 한 컷이며, AI 영상 모델에 그대로 넣을 영어 연출 지시문(prompt_en)을 씁니다.
-- prompt_en에는 피사체, 동작, 카메라 움직임, 렌즈, 조명, 질감, 색감, 분위기를 구체적으로(60~110단어). 모든 장면에 같은 스타일 문장(style)을 공유해 톤을 맞춥니다.
-- 제품이 나오는 장면은 'the product from <IMAGE_REF_0>' 라고 지칭하고, 제품의 모양·색·라벨을 그대로 유지하라고 씁니다. 제품이 실제로 하지 않는 효과를 보여 주지 마세요.
-- 영상 안에 글자·로고·자막을 넣지 마세요(나중에 따로 넣음).
-- ${people ? "가상의 인물(모델, 손 등)을 써도 됩니다. 실존 인물·유명인과 닮게 만들지 말고 'fictional' 이라고 명시하세요." : "사람은 등장시키지 마세요."}
-- 화면 비율 ${aspect}.
+// 연출 에이전트: 짧은 요청 → 작품 설정집(고정 묘사) + 장면 설계
+function filmPrompt(brief: string, aspect: string, hint: string, people: boolean, existing?: any) {
+  return `${existing ? "아래 [기존 기획]의 장면 수·순서·제목·자막·분위기를 유지하면서, 장면들이 한 편의 영상처럼 이어지도록 '작품 설정집'을 만들고 장면 지시문을 다시 쓰세요." : "이 브랜드의 '고급스럽고 아름다운, 상상력을 최대한 발휘한' AI 브랜드 필름(총 20~30초)을 기획하세요."}
+
+[작품 설정집 bible] — 모든 장면에 글자 그대로 반복해서 넣을 '고정 묘사'입니다. 장면이 바뀌어도 같은 사람·장소·톤으로 보이게 하는 것이 목적입니다.
+- characters: ${people ? "등장인물 0~2명(최대 3명). 모두 지어낸 가상의 인물이며 실존 인물·유명인과 닮지 않아야 합니다. name은 짧은 영어 이름. look_en은 나이대, 얼굴형, 머리 모양·색, 피부 톤, 체형, 눈에 띄는 특징을 30~50단어로 아주 구체적으로. wardrobe_en은 옷·소재·색을 15~30단어로 정확하게(장면마다 바뀌지 않음)." : "사람은 등장시키지 않습니다. characters는 빈 배열."}
+- location: desc_en에 건축·재질·소품·시간대·날씨를 40~70단어로.
+- look: style_en(매체·필름 질감·전체 미감), lighting_en(광원·방향·색온도), palette_en(브랜드 컬러를 반영한 3~5색), lens_en(렌즈·심도). 각 10~30단어.
+
+[장면 scenes] — 장면 3~4개, 각 6~10초의 끊김 없는 한 컷.
+- prompt_en(50~90단어, 현재형): 화면 크기·렌즈 → 등장인물은 '이름'으로만 지칭(외모·옷 다시 묘사 금지, 설정집이 대신함) → 한 가지 분명한 동작을 움직임 동사와 순서로 → 카메라 움직임 → 빛·공기의 변화 → 소리. 제품은 'the product'라고 부르고 모양·색·라벨을 바꾸지 않으며, 제품에 없는 효과를 보여 주지 않습니다.
+- 첫 장면은 첫 2초 안에 스크롤을 멈추게 하는 강한 이미지(훅)로 시작합니다. 마지막 장면은 제품이 주인공인 정돈된 컷으로 끝냅니다.
+- keyframe_en(30~60단어): 그 장면의 '첫 프레임' 정지 화면 구도 — 피사체 위치, 화면 크기, 앵글, 빛.
+- characters: 그 장면에 나오는 인물 이름 배열. uses_product: 제품이 보이면 true.
+- transition: 앞 장면과 같은 순간·공간이 이어지면 "continue", 시간·장소가 바뀌면 "cut" (첫 장면은 "cut").
+- 영상 안에 글자·로고·자막을 넣지 마세요(나중에 따로 넣음). 화면 비율 ${aspect}.
 ${hint ? `- 요청사항: ${hint}\n` : ""}
-JSON: {"title":"필름 제목","logline":"한 줄 콘셉트","mood":"분위기 설명","style":"English shared style sentence","music":"어울리는 음악 방향(한국어)","scenes":[{"title":"장면 이름","description_ko":"장면 설명(한국어)","prompt_en":"English prompt","camera":"카메라 연출 요약","caption_ko":"이 장면에 넣을 짧은 자막(선택, 14자 이내)","uses_product":true}],"end_caption":"마지막 화면 문구(20자 이내)"}
+JSON: {"title":"필름 제목","logline":"한 줄 콘셉트","mood":"분위기 설명","music":"어울리는 음악 방향(한국어)","bible":{"characters":[{"name":"Mina","summary_ko":"인물 소개(한국어)","look_en":"...","wardrobe_en":"..."}],"location":{"summary_ko":"장소 소개(한국어)","desc_en":"..."},"look":{"style_en":"...","lighting_en":"...","palette_en":"...","lens_en":"..."}},"scenes":[{"title":"장면 이름","description_ko":"장면 설명(한국어)","prompt_en":"...","keyframe_en":"...","camera":"카메라 연출 요약(한국어)","characters":["Mina"],"transition":"cut","caption_ko":"짧은 자막(선택, 14자 이내)","uses_product":true}],"end_caption":"마지막 화면 문구(20자 이내)"}
 
 [브랜드 정보]
-${brief}`;
+${brief}${existing ? `
+
+[기존 기획]
+${JSON.stringify({ title: existing.title, logline: existing.logline, mood: existing.mood, style: existing.style, scenes: (existing.scenes || []).map((x: any) => ({ title: x.title, description_ko: x.description_ko, prompt_en: x.prompt_en, caption_ko: x.caption_ko, uses_product: x.uses_product })) })}` : ""}`;
 }
 
 function realPrompt(brief: string, hint: string, count: number) {
@@ -103,13 +115,32 @@ JSON: {"ideas":[{"title":"제목","format":"형식","hook":"첫 장면","duratio
 ${brief}`;
 }
 
-export function shapeFilm(raw: any) {
-  const scenes = arr(raw?.scenes, 5).map((s: any) => ({
+export function shapeBible(raw: any, people = true) {
+  const characters = people ? arr(raw?.characters, 3).map((c: any, i: number) => ({
+    id: "c" + (i + 1), name: str(c?.name, 24).replace(/[<>]/g, "") || "Lead" + (i + 1), summary_ko: str(c?.summary_ko, 200),
+    look_en: str(c?.look_en, 500), wardrobe_en: str(c?.wardrobe_en, 300),
+  })).filter((c: any) => c.look_en) : [];
+  return {
+    characters,
+    location: { summary_ko: str(raw?.location?.summary_ko, 200), desc_en: str(raw?.location?.desc_en, 600) },
+    look: { style_en: str(raw?.look?.style_en, 300), lighting_en: str(raw?.look?.lighting_en, 300), palette_en: str(raw?.look?.palette_en, 300), lens_en: str(raw?.look?.lens_en, 200) },
+  };
+}
+export function shapeFilm(raw: any, people = true) {
+  const bible = raw?.bible ? shapeBible(raw.bible, people) : null;
+  const byName = (n: unknown) => bible?.characters.find((c: any) => c.name.toLowerCase() === String(n).toLowerCase() || c.id === n)?.id;
+  const scenes = arr(raw?.scenes, 5).map((s: any, i: number) => ({
     title: str(s.title, 40), description_ko: str(s.description_ko, 300), prompt_en: str(s.prompt_en, 1400), camera: str(s.camera, 160),
     caption_ko: str(s.caption_ko, 30), uses_product: s.uses_product !== false,
+    ...(bible ? {
+      keyframe_en: str(s.keyframe_en, 600),
+      characters: [...new Set(arr(s.characters, 3).map(byName).filter(Boolean))],
+      transition: i > 0 && s.transition === "continue" ? "continue" : "cut",
+    } : {}),
   })).filter((s) => s.prompt_en);
   if (!scenes.length) throw new Error("AI가 장면을 만들지 못했습니다. 다시 시도해 주세요.");
-  return { title: str(raw.title, 60), logline: str(raw.logline, 200), mood: str(raw.mood, 300), style: str(raw.style, 600), music: str(raw.music, 200), scenes, end_caption: str(raw.end_caption, 40) };
+  const style = str(raw.style, 600) || (bible ? [bible.look.style_en, bible.look.lighting_en].filter(Boolean).join(". ") : "");
+  return { title: str(raw.title, 60), logline: str(raw.logline, 200), mood: str(raw.mood, 300), style, music: str(raw.music, 200), ...(bible ? { bible } : {}), scenes, end_caption: str(raw.end_caption, 40) };
 }
 export function shapeIdeas(raw: any) {
   const ideas = arr(raw?.ideas || raw, 8).map((d: any) => ({
@@ -135,16 +166,35 @@ export async function handle(req: Request, deps: { admin?: any; fetcher?: typeof
   try { b = await req.json(); } catch { /* 빈 요청 */ }
 
   if (b.action === "check") return json({ warnings: checkTexts(arr(b.texts, 100).map((t) => str(t, 2000))) });
-  if (!["film_concept", "real_ideas"].includes(b.action)) return json({ error: "잘못된 요청입니다." }, 400);
+  if (!["film_concept", "film_bible", "real_ideas"].includes(b.action)) return json({ error: "잘못된 요청입니다." }, 400);
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   if (!apiKey) return json({ error: "AI 설정(GEMINI_API_KEY)이 없습니다." }, 500);
   const model = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
-  const brief = await brandBrief(admin, str(b.ciId, 60), str(b.brandSlug, 60));
+  let item: any = null;
+  if (b.action === "film_bible") {
+    item = (await admin.from("content_items").select("*").eq("id", str(b.itemId, 60)).maybeSingle()).data;
+    if (!item || item.kind !== "ai_film") return json({ error: "AI 필름 기획을 찾을 수 없습니다." }, 404);
+  }
+  const brief = await brandBrief(admin, str(b.ciId || item?.ci_id, 60), str(b.brandSlug || item?.brand_slug, 60));
   if (!brief.name) return json({ error: "브랜드를 선택해 주세요." }, 400);
   try {
+    if (b.action === "film_bible") {
+      const old = item.plan || {}, people = old.people !== false;
+      const got = shapeFilm(await callGemini(filmPrompt(brief.text, item.aspect === "16:9" ? "16:9" : "9:16", "", people, old), apiKey, model, deps.fetcher), people);
+      if (!got.bible) throw new Error("AI가 설정집을 만들지 못했습니다. 다시 시도해 주세요.");
+      // 장면 수·자막·제품 여부는 기존 기획을 지킴
+      const scenes = (old.scenes || []).map((sc: any, i: number) => {
+        const g: any = got.scenes[i] || {};
+        return { ...sc, prompt_en: g.prompt_en || sc.prompt_en, keyframe_en: g.keyframe_en || "", characters: g.characters || [], transition: i > 0 && g.transition === "continue" ? "continue" : "cut" };
+      });
+      const plan = { ...old, bible: got.bible, style: old.style || got.style, scenes };
+      await admin.from("content_items").update({ plan, updated_at: new Date().toISOString() }).eq("id", item.id);
+      return json({ plan });
+    }
     if (b.action === "film_concept") {
-      const plan = shapeFilm(await callGemini(filmPrompt(brief.text, b.aspect === "16:9" ? "16:9" : "9:16", str(b.hint, 300), b.people !== false), apiKey, model, deps.fetcher));
-      return json({ plan, warnings: checkTexts([plan.title, plan.logline, plan.end_caption, ...plan.scenes.map((s) => s.caption_ko)]), brandSlug: brief.slug });
+      const people = b.people !== false;
+      const plan: any = shapeFilm(await callGemini(filmPrompt(brief.text, b.aspect === "16:9" ? "16:9" : "9:16", str(b.hint, 300), people), apiKey, model, deps.fetcher), people);
+      return json({ plan, warnings: checkTexts([plan.title, plan.logline, plan.end_caption, ...plan.scenes.map((s: any) => s.caption_ko)]), brandSlug: brief.slug });
     }
     const ideas = shapeIdeas(await callGemini(realPrompt(brief.text, str(b.hint, 300), Math.min(8, Math.max(1, Number(b.count) || 5))), apiKey, model, deps.fetcher));
     return json({ ideas: ideas.map((d) => ({ ...d, warnings: checkTexts(allText({ t: d.title, h: d.hook, s: d.scenes.map((x) => x.line), c: d.caption })) })), brandSlug: brief.slug });

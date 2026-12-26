@@ -661,3 +661,59 @@ update public.app_settings
                || jsonb_build_object('default_model', 'omni-1.2', 'models', '[{"id":"omni-1.2","label":"Gemini Omni 1.2 Flash","provider":"gemini","model":"gemini-omni-1.2-flash","rates":{"360p":0.024,"720p":0.0745,"1080p":0.1093,"4k":0.2136},"seconds":10,"refs":"multi","edit":true,"enabled":true,"note":"기본 · 제품 사진 3장까지 참고 · 대화로 수정"},{"id":"omni-1.1","label":"Gemini Omni 1.1 Flash","provider":"gemini","model":"gemini-omni-1.1-flash","rates":{"360p":0.03,"720p":0.1,"1080p":0.15,"4k":0.3},"seconds":10,"refs":"multi","edit":true,"enabled":false,"note":"이전 버전 (2026-12-03부터 1.2로 연결됨)"},{"id":"wan-2.5","label":"Wan 2.5","provider":"fal","t2v":"fal-ai/wan-25-preview/text-to-video","i2v":"fal-ai/wan-25-preview/image-to-video","rates":{"480p":0.05,"720p":0.1,"1080p":0.15},"durations":[5,10],"res_field":true,"refs":"first","edit":false,"enabled":true,"note":"저렴한 시안용 · 제품 사진을 첫 장면으로"},{"id":"kling-2.5","label":"Kling 2.5 Turbo Pro","provider":"fal","t2v":"fal-ai/kling-video/v2.5-turbo/pro/text-to-video","i2v":"fal-ai/kling-video/v2.5-turbo/pro/image-to-video","rates":{"1080p":0.07},"durations":[5,10],"res_field":false,"refs":"first","edit":false,"enabled":true,"note":"자연스러운 움직임 · 제품 사진을 첫 장면으로"}]'::jsonb),
        updated_at = now()
  where key = 'ai_video' and not (value ? 'models');
+
+-- =========================================================
+-- 13. AI 연출팀: 캐릭터 시트 · 장소 · 장면 키프레임 이미지
+-- =========================================================
+create table if not exists public.ai_images (
+  id         uuid primary key default gen_random_uuid(),
+  item_id    uuid not null references public.content_items (id) on delete cascade,
+  kind       text not null check (kind in ('character', 'location', 'keyframe')),
+  ref        text not null default '',          -- 캐릭터 id / 'loc' / 장면 번호
+  prompt     text not null default '',
+  url        text not null default '',
+  status     text not null default 'done' check (status in ('running', 'done', 'failed')),
+  error      text not null default '',
+  cost_usd   numeric not null default 0,
+  approved   boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_images_item_idx on public.ai_images (item_id, kind, ref, created_at);
+create index if not exists ai_images_month_idx on public.ai_images (created_at);
+alter table public.ai_images enable row level security;
+drop policy if exists "관리자 이미지 조회" on public.ai_images;
+drop policy if exists "관리자 이미지 승인" on public.ai_images;
+drop policy if exists "관리자 이미지 삭제" on public.ai_images;
+create policy "관리자 이미지 조회" on public.ai_images for select using (public.is_admin());
+create policy "관리자 이미지 승인" on public.ai_images for update using (public.is_admin()) with check (public.is_admin());
+create policy "관리자 이미지 삭제" on public.ai_images for delete using (public.is_admin());
+-- 사이트에서는 '승인' 표시만 바꿀 수 있음 (비용·주소는 서버만)
+create or replace function public.protect_image_fields()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.item_id := old.item_id; new.kind := old.kind; new.ref := old.ref; new.prompt := old.prompt; new.url := old.url;
+    new.status := old.status; new.error := old.error; new.cost_usd := old.cost_usd; new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists ai_images_protect on public.ai_images;
+create trigger ai_images_protect before update on public.ai_images for each row execute function public.protect_image_fields();
+revoke execute on function public.protect_image_fields() from public, anon, authenticated;
+grant select, update, delete on public.ai_images to authenticated;
+grant select, insert, update, delete on public.ai_images to service_role;
+
+-- 이미지 모델 설정 (없으면 추가)
+update public.app_settings
+   set value = value || jsonb_build_object('image', '{"model":"gemini-nano-banana-2.1","size":"1K","rates":{"1K":0.0336,"2K":0.0504}}'::jsonb),
+       updated_at = now()
+ where key = 'ai_video' and not (value ? 'image');
+-- 기본 fal 모델 메모 갱신 (키프레임 우선)
+update public.app_settings
+   set value = jsonb_set(value, '{models}', (
+         select jsonb_agg(case
+           when m->>'id' = 'wan-2.5' and m->>'note' = '저렴한 시안용 · 제품 사진을 첫 장면으로' then m || '{"note":"저렴한 시안용 · 키프레임(없으면 제품 사진)을 첫 화면으로"}'::jsonb
+           when m->>'id' = 'kling-2.5' and m->>'note' = '자연스러운 움직임 · 제품 사진을 첫 장면으로' then m || '{"note":"자연스러운 움직임 · 키프레임(없으면 제품 사진)을 첫 화면으로"}'::jsonb
+           else m end) from jsonb_array_elements(value->'models') m)),
+       updated_at = now()
+ where key = 'ai_video' and jsonb_typeof(value->'models') = 'array';

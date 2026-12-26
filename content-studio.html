@@ -27,6 +27,20 @@
     .clip.wide video, .clip.wide .ph { aspect-ratio: 16/9; }
     .gen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
     .gen select { width: auto; flex: 0 1 auto; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .86rem; background: #fff; max-width: 100%; }
+    .asset { border: 1px dashed var(--border); border-radius: 12px; padding: 10px; margin-top: 8px; }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+    .th { position: relative; border: 3px solid transparent; border-radius: 10px; cursor: pointer; line-height: 0; }
+    .th.on { border-color: var(--primary, #2f5bea); }
+    .th img { height: 96px; max-width: 220px; object-fit: cover; border-radius: 7px; background: #f1f3f8; }
+    .th input { position: absolute; top: 4px; left: 4px; }
+    .th .ok { position: absolute; bottom: 4px; left: 4px; background: var(--primary, #2f5bea); color: #fff; font-size: .7rem; padding: 2px 6px; border-radius: 6px; line-height: 1.3; }
+    .bible textarea, .bible input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .86rem; }
+    .bible textarea { min-height: 64px; }
+    .bible textarea, .bible input[type=text] { font-weight: 400; }
+    .bible .ch { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 8px 0; display: grid; gap: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: .86rem; margin-top: 6px; }
+    .chips select { padding: 4px 6px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .84rem; width: auto; }
+    .compiled { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .76rem; background: #f6f7fb; border-radius: 8px; padding: 8px; margin-top: 6px; max-height: 260px; overflow: auto; }
     .mtab { width: 100%; border-collapse: collapse; font-size: .86rem; }
     .mtab th, .mtab td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; vertical-align: top; }
     .mtab input[type=number] { width: 88px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
@@ -134,6 +148,11 @@
       const pct = Math.min(100, (u.spent / Math.max(u.cap, 0.01)) * 100);
       return `<div class="panel budget"><b>이번 달 AI 영상 비용</b><span>$${u.spent.toFixed(2)} / $${u.cap}</span><div class="bar"><div style="width:${pct}%"></div></div>
         <span class="muted">Gemini ${u.configured?.gemini ? "✓" : "⚠ 키 없음"} · fal ${u.configured?.fal ? "✓" : "— 키 없음"}</span><a href="?tab=settings" class="btn btn-ghost btn-sm" data-nav="tab=settings">설정</a></div>`;
+    }
+    function refreshBudget() {
+      const bd = document.querySelector(".budget"); if (!bd) return;
+      bd.outerHTML = budgetHtml();
+      document.querySelectorAll(".budget [data-nav]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); go(b.dataset.nav); }));
     }
     function shell(active, inner) {
       root.innerHTML = `${budgetHtml()}
@@ -296,11 +315,31 @@
     async function filmView(it) {
       const body = document.getElementById("body"), p = it.plan || {}, u = S.usage;
       const { data: clips } = await sb.from("ai_clips").select("*").eq("item_id", it.id).order("created_at");
+      const { data: imgs } = await sb.from("ai_images").select("*").eq("item_id", it.id).order("created_at");
+      const bible = p.bible;
+      const imgCost = u?.image ? Number(u.image.rates?.[u.image.size] ?? 0.04).toFixed(3) : "0.034";
+      const imgsOf = (kind, ref) => (imgs || []).filter((x) => x.kind === kind && x.ref === String(ref));
+      const okOf = (kind, ref) => imgsOf(kind, ref).find((x) => x.approved && x.status === "done");
+      // 기준 이미지 상자 (후보들 + 승인 + 만들기/수정)
+      const assetBox = (kind, ref, title, hint) => {
+        const list = imgsOf(kind, ref), done = list.filter((x) => x.status === "done"), lastFail = list.filter((x) => x.status === "failed").at(-1);
+        const key = kind + "-" + ref;
+        return `<div class="asset" data-box="${key}"><b style="font-size:.9rem">${title}</b>${hint ? ` <span class="muted" style="font-size:.8rem">${hint}</span>` : ""}
+          <div class="thumbs">${done.map((x) => `<label class="th ${x.approved ? "on" : ""}" title="클릭해서 승인"><input type="radio" name="ap-${key}" data-approve="${x.id}" ${x.approved ? "checked" : ""} /><img src="${esc(x.url)}" alt="" loading="lazy" />${x.approved ? `<span class="ok">승인</span>` : ""}</label>`).join("") || `<span class="muted" style="font-size:.82rem">아직 없습니다.</span>`}</div>
+          ${lastFail && (!done.length || lastFail.created_at > done.at(-1).created_at) ? `<p class="form-msg err" style="margin:0">❌ ${esc(lastFail.error).slice(0, 120)}</p>` : ""}
+          <div class="gen"><button class="btn btn-ghost btn-sm" data-img="${kind}" data-ref="${esc(ref)}">${done.length ? "새 후보" : "만들기"} (~$${imgCost})</button>
+            ${done.length ? `<input data-ins="${key}" placeholder="승인한 이미지 수정 요청 (영어 권장)" style="flex:1;min-width:160px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:.84rem" /><button class="btn btn-ghost btn-sm" data-imgedit="${kind}" data-ref="${esc(ref)}">수정본 만들기</button>` : ""}</div>
+          <p class="form-msg" id="am-${key}" style="margin:0"></p></div>`;
+      };
       const pk = curPick();
       const genCtl = (i, sc) => {
         if (!pk) return `<p class="muted" style="font-size:.86rem">사용할 수 있는 영상 모델이 없습니다. 설정에서 모델을 켜 주세요.</p>`;
         const m = pk.m;
-        const refNote = sc.uses_product && (it.ref_images || []).length
+        const i0 = i, key0 = okOf("keyframe", i0), hasProd = sc.uses_product && (it.ref_images || []).length;
+        const bibleNote = !bible ? "" : m.provider === "fal"
+          ? (key0 ? "🎯 승인된 키프레임이 첫 화면이 됩니다" : hasProd ? "📷 키프레임이 없어 제품 사진이 첫 화면이 됩니다" : "✏️ 글만으로 만듭니다 (키프레임을 승인하면 일관성↑)")
+          : "🎯 참고: " + [ (sc.characters || []).filter((c) => okOf("character", c)).length ? `캐릭터 시트 ${(sc.characters || []).filter((c) => okOf("character", c)).length}` : "", okOf("location", "loc") ? "장소" : "", hasProd ? "제품" : "", key0 ? "키프레임" : "" ].filter(Boolean).join(" · ") || "🎯 참고 이미지 없음 (설정집 문장만 사용)";
+        const refNote = bible ? bibleNote : sc.uses_product && (it.ref_images || []).length
           ? (m.refs === "first" ? "📷 첫 번째 참고 사진이 영상의 첫 화면이 됩니다 (화면 비율은 사진을 따름)" : m.refs === "multi" ? "📷 참고 사진을 보고 제품 모양을 지킵니다" : "")
           : (sc.uses_product && m.refs === "first" && !m.t2v ? "⚠ 이 모델은 참고 사진이 필요합니다" : "");
         return `<div class="gen" data-genrow="${i}">
@@ -323,6 +362,28 @@
           ${p.warnings?.length ? `<div class="warn">⚠ ${p.warnings.map((w) => `“${esc(w.match)}” ${esc(w.why)}`).join("<br />")}</div>` : ""}
           <details style="margin-top:6px"><summary class="muted" style="font-size:.86rem">공통 스타일 문장 (영어)</summary><textarea id="style" style="width:100%;min-height:70px;margin-top:6px">${esc(p.style)}</textarea><button class="btn btn-ghost btn-sm" id="savestyle">저장</button></details>
         </div>
+        ${bible ? `
+        <div class="panel bible" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>🎬 작품 설정집</b><span class="muted" style="font-size:.82rem">여기 적힌 영어 묘사가 모든 장면 지시문에 그대로 반복되어, 장면이 바뀌어도 같은 인물·장소·톤을 지킵니다.</span></div>
+          <details ${q().get("bible") ? "open" : ""}><summary class="muted" style="font-size:.86rem;margin-top:6px">설정집 보기 · 고치기</summary>
+          <form id="bf">
+            ${(bible.characters || []).map((c, k) => `<div class="ch" data-ch="${k}"><div style="display:flex;gap:6px"><input type="text" name="name" value="${esc(c.name)}" placeholder="영어 이름" style="max-width:160px" /><input type="text" name="summary_ko" value="${esc(c.summary_ko)}" placeholder="인물 소개 (한국어)" /><button type="button" class="btn btn-ghost btn-sm" data-delch="${k}">삭제</button></div>
+              <label style="font-size:.82rem">외모 (영어 · 나이대, 얼굴, 머리, 피부, 체형, 특징)<textarea name="look_en">${esc(c.look_en)}</textarea></label>
+              <label style="font-size:.82rem">옷차림 (영어 · 장면마다 같음)<textarea name="wardrobe_en" style="min-height:44px">${esc(c.wardrobe_en)}</textarea></label></div>`).join("")}
+            ${p.people !== false && (bible.characters || []).length < 3 ? `<button type="button" class="btn btn-ghost btn-sm" id="addch">+ 인물 추가</button>` : ""}
+            <div class="ch"><b style="font-size:.86rem">장소</b><input type="text" name="loc_ko" value="${esc(bible.location?.summary_ko)}" placeholder="장소 소개 (한국어)" /><textarea name="loc_en">${esc(bible.location?.desc_en)}</textarea></div>
+            <div class="ch"><b style="font-size:.86rem">화면 톤</b>
+              ${[["style_en", "스타일·질감"], ["lighting_en", "조명"], ["palette_en", "색감"], ["lens_en", "렌즈·심도"]].map(([k, l]) => `<label style="font-size:.82rem">${l}<input type="text" name="${k}" value="${esc(bible.look?.[k])}" /></label>`).join("")}</div>
+            <div class="btns"><button class="btn btn-primary btn-sm">설정집 저장</button><button type="button" class="btn btn-ghost btn-sm" id="rebible">AI로 다시 만들기</button></div><p class="form-msg" id="bfm"></p>
+          </form></details>
+        </div>
+        <div class="panel" style="margin-bottom:14px"><b>🖼 기준 이미지</b> <span class="muted" style="font-size:.84rem">— 캐릭터 시트와 장소를 먼저 승인하면, 키프레임과 영상이 그 모습을 따라갑니다.</span>
+          ${(bible.characters || []).map((c) => assetBox("character", c.id, `캐릭터 시트 · ${esc(c.name)}`, esc(c.summary_ko || ""))).join("")}
+          ${assetBox("location", "loc", "장소", esc(bible.location?.summary_ko || ""))}
+        </div>` : `
+        <div class="panel" style="margin-bottom:14px;background:#f7f9ff"><b>🎬 작품 설정집이 아직 없습니다</b>
+          <p class="muted" style="font-size:.88rem;margin:6px 0">AI가 등장인물·장소·화면 톤을 고정 묘사로 정리하고, 장면별 키프레임 구도와 장면 전환까지 설계합니다. 장면이 바뀌어도 같은 인물로 보이게 하는 기반입니다.</p>
+          <button class="btn btn-primary btn-sm" id="mkbible">작품 설정집 만들기 (AI)</button><p class="form-msg" id="mkbm"></p></div>`}
         <div class="panel" style="margin-bottom:14px"><b>제품 참고 사진</b> <span class="muted" style="font-size:.86rem">(제품이 나오는 장면에 넣어 실제 모양을 지키게 합니다 · 최대 3장)</span>
           <div class="photo-pick" id="pp" style="margin-top:8px">${pool.map((x, i) => `<label class="${(it.ref_images || []).includes(x) ? "on" : ""}"><input type="checkbox" data-i="${i}" ${(it.ref_images || []).includes(x) ? "checked" : ""} /><img src="${esc(x)}" alt="" /></label>`).join("") || `<span class="muted" style="font-size:.86rem">브랜드 사진이 없습니다.</span>`}</div>
           <label class="btn btn-ghost btn-sm" style="margin-top:8px;display:inline-flex">+ 제품 사진 올리기<input type="file" id="addp" accept="image/*" hidden /></label></div>
@@ -333,7 +394,16 @@
             <p style="font-size:.9rem;margin:6px 0">${esc(sc.description_ko)}</p>
             <details><summary class="muted" style="font-size:.86rem">영상 지시문 (영어, 고칠 수 있음)</summary><textarea data-prompt="${i}" style="width:100%;min-height:110px;margin-top:6px">${esc(sc.prompt_en)}</textarea></details>
             <label style="display:flex;gap:8px;align-items:center;font-size:.88rem;margin-top:6px">자막<input data-cap="${i}" value="${esc(sc.caption_ko)}" maxlength="30" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px" /></label>
+            ${bible ? `<div class="chips">
+                ${(bible.characters || []).length ? `<span class="muted">등장</span>${bible.characters.map((c) => `<label class="check"><input type="checkbox" data-scch="${i}" value="${esc(c.id)}" ${(sc.characters || []).includes(c.id) ? "checked" : ""} /> ${esc(c.name)}</label>`).join("")}` : ""}
+                <label class="check"><input type="checkbox" data-scprod="${i}" ${sc.uses_product !== false ? "checked" : ""} /> 📦 제품</label>
+                <span class="muted">앞 장면과</span><select data-trans="${i}" ${i === 0 ? "disabled" : ""}><option value="cut">컷 (시간·장소 바뀜)</option><option value="continue" ${sc.transition === "continue" ? "selected" : ""}>이어짐 (같은 순간)</option></select>
+              </div>
+              ${(sc.characters || []).filter((c) => !okOf("character", c)).length ? `<p class="muted" style="font-size:.8rem;margin:4px 0 0">⚠ ${(sc.characters || []).filter((c) => !okOf("character", c)).map((c) => esc(bible.characters.find((x) => x.id === c)?.name || c)).join(", ")} 캐릭터 시트를 먼저 승인하면 키프레임이 그 모습을 따릅니다.</p>` : ""}
+              <details style="margin-top:6px"><summary class="muted" style="font-size:.86rem">키프레임 구도 (영어, 고칠 수 있음)</summary><textarea data-kf="${i}" style="width:100%;min-height:60px;margin-top:6px">${esc(sc.keyframe_en || "")}</textarea></details>
+              ${assetBox("keyframe", i, "키프레임 (영상의 첫 화면)", "")}` : ""}
             ${genCtl(i, sc)}<p class="form-msg" id="gm-${i}"></p>
+            ${pk ? `<details data-compile="${i}"><summary class="muted" style="font-size:.84rem">최종 지시문 미리보기 (모델에 실제로 보내는 내용)</summary><div class="compiled">불러오는 중…</div></details>` : ""}
             <div class="clips">${cs.map((c) => `<div class="clip ${wide} ${c.chosen ? "on" : ""}">
               ${c.status === "done" ? `<video src="${esc(c.video_url)}" controls playsinline preload="metadata" crossorigin="anonymous"></video>` : `<div class="ph">${c.status === "running" ? "⏳ 만드는 중…<br />(1~5분)" : "❌ " + esc(c.error).slice(0, 80)}</div>`}
               <div style="display:flex;justify-content:space-between;gap:4px;margin-top:4px"><span>${esc(modelOf(c.model_id)?.label || (c.model_id || "Gemini Omni"))} · ${esc(c.resolution)}${c.seconds ? " · " + Number(c.seconds) + "초" : ""}${c.parent_interaction_id ? " · 수정본" : ""}</span><span class="muted">$${Number(c.cost_usd).toFixed(2)}</span></div>
@@ -364,6 +434,81 @@
         catch (err) { alert(err.message); }
       };
       const savePlan = async () => { await sb.from("content_items").update({ plan: it.plan, updated_at: new Date().toISOString() }).eq("id", it.id); };
+      const rerender = () => { clearTimeout(pollTimer); const y = window.scrollY; return filmView(it).then(() => window.scrollTo(0, y)); };
+      // ---- 작품 설정집
+      const mk = document.getElementById("mkbible");
+      if (mk) mk.onclick = async () => {
+        mk.disabled = true; msg(document.getElementById("mkbm"), "AI가 인물·장소·톤과 장면 연결을 설계하는 중… (20~40초)");
+        try { const r = await CK.fn("content-ai", { action: "film_bible", itemId: it.id }); it.plan = r.plan; go("item=" + it.id + "&bible=1"); }
+        catch (err) { mk.disabled = false; msg(document.getElementById("mkbm"), err.message, false); }
+      };
+      const bf = document.getElementById("bf");
+      if (bf) {
+        const collect = () => {
+          const chars = [...bf.querySelectorAll("[data-ch]")].map((el) => {
+            const k = +el.dataset.ch, old = bible.characters[k] || {}, v = (n) => el.querySelector(`[name=${n}]`).value.trim();
+            return { id: old.id || "c" + (k + 1), name: v("name").replace(/[<>]/g, "") || "Lead" + (k + 1), summary_ko: v("summary_ko"), look_en: v("look_en"), wardrobe_en: v("wardrobe_en") };
+          });
+          const f = (n) => bf.querySelector(`[name=${n}]`).value.trim();
+          return { characters: chars, location: { summary_ko: f("loc_ko"), desc_en: f("loc_en") }, look: { style_en: f("style_en"), lighting_en: f("lighting_en"), palette_en: f("palette_en"), lens_en: f("lens_en") } };
+        };
+        bf.onsubmit = async (e) => { e.preventDefault(); it.plan.bible = collect(); await savePlan(); msg(document.getElementById("bfm"), "저장했습니다. 외모·옷을 크게 바꿨다면 캐릭터 시트를 새로 만들어 승인해 주세요."); };
+        bf.querySelectorAll("[data-delch]").forEach((bt) => (bt.onclick = async () => {
+          const c = bible.characters[+bt.dataset.delch]; if (!confirm(`${c.name}을(를) 설정집에서 뺄까요?`)) return;
+          it.plan.bible = collect(); it.plan.bible.characters = it.plan.bible.characters.filter((x) => x.id !== c.id);
+          it.plan.scenes.forEach((x) => (x.characters = (x.characters || []).filter((y) => y !== c.id)));
+          await savePlan(); rerender();
+        }));
+        const add = document.getElementById("addch");
+        if (add) add.onclick = async () => {
+          it.plan.bible = collect(); const used = new Set(it.plan.bible.characters.map((c) => c.id)); let n = 1; while (used.has("c" + n)) n++;
+          it.plan.bible.characters.push({ id: "c" + n, name: "", summary_ko: "", look_en: "", wardrobe_en: "" }); await savePlan(); go("item=" + it.id + "&bible=1");
+        };
+        document.getElementById("rebible").onclick = async (e) => {
+          if (!confirm("설정집과 장면 지시문을 AI로 새로 만들까요? 직접 고친 내용은 바뀝니다. (승인한 이미지는 그대로 남습니다)")) return;
+          e.target.disabled = true; msg(document.getElementById("bfm"), "다시 설계하는 중…");
+          try { const r = await CK.fn("content-ai", { action: "film_bible", itemId: it.id }); it.plan = r.plan; rerender(); }
+          catch (err) { e.target.disabled = false; msg(document.getElementById("bfm"), err.message, false); }
+        };
+      }
+      // ---- 기준 이미지 (미술 에이전트)
+      const makeImg = async (kind, ref, extra = {}) => {
+        const m = document.getElementById(`am-${kind}-${ref}`);
+        msg(m, "이미지를 만드는 중… (10~30초)");
+        body.querySelectorAll(`[data-box="${kind}-${ref}"] button`).forEach((x) => (x.disabled = true));
+        try { await CK.fn("film-gen", { action: "image", itemId: it.id, kind, ref, ...extra }); S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage); refreshBudget(); await rerender(); }
+        catch (err) { msg(m, err.message, false); body.querySelectorAll(`[data-box="${kind}-${ref}"] button`).forEach((x) => (x.disabled = false)); }
+      };
+      body.querySelectorAll("[data-img]").forEach((bt) => (bt.onclick = () => makeImg(bt.dataset.img, bt.dataset.ref)));
+      body.querySelectorAll("[data-imgedit]").forEach((bt) => (bt.onclick = () => {
+        const kind = bt.dataset.imgedit, ref = bt.dataset.ref, base = okOf(kind, ref) || imgsOf(kind, ref).filter((x) => x.status === "done").at(-1);
+        const ins = body.querySelector(`[data-ins="${kind}-${ref}"]`).value.trim();
+        if (!ins) return alert("수정 요청을 적어 주세요. 예: Make the hair shoulder-length and the shirt pale blue.");
+        makeImg(kind, ref, { baseImageId: base.id, instruction: ins });
+      }));
+      body.querySelectorAll("[data-approve]").forEach((el) => (el.onchange = async () => {
+        const x = (imgs || []).find((y) => y.id === el.dataset.approve);
+        await sb.from("ai_images").update({ approved: false }).eq("item_id", it.id).eq("kind", x.kind).eq("ref", x.ref);
+        await sb.from("ai_images").update({ approved: true }).eq("id", x.id);
+        rerender();
+      }));
+      // ---- 장면 설정 (등장인물·제품·전환·키프레임 구도)
+      body.querySelectorAll("[data-scch]").forEach((el) => (el.onchange = async () => {
+        const sc = it.plan.scenes[+el.dataset.scch]; const set = new Set(sc.characters || []);
+        el.checked ? set.add(el.value) : set.delete(el.value); sc.characters = [...set]; await savePlan(); rerender();
+      }));
+      body.querySelectorAll("[data-scprod]").forEach((el) => (el.onchange = async () => { it.plan.scenes[+el.dataset.scprod].uses_product = el.checked; await savePlan(); rerender(); }));
+      body.querySelectorAll("[data-trans]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.trans].transition = el.value; savePlan(); }));
+      body.querySelectorAll("[data-kf]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.kf].keyframe_en = el.value; savePlan(); }));
+      // ---- 최종 지시문 미리보기 (촬영 에이전트)
+      body.querySelectorAll("[data-compile]").forEach((d) => (d.ontoggle = async () => {
+        if (!d.open) return; const box = d.querySelector(".compiled"), p0 = curPick();
+        try {
+          const r = await CK.fn("film-gen", { action: "compile", itemId: it.id, scene: +d.dataset.compile, modelId: p0.model, duration: p0.dur });
+          const ROLE = { character: "캐릭터 시트", location: "장소", product: "제품", keyframe: "키프레임" };
+          box.innerHTML = `<div class="thumbs" style="margin-top:0">${(r.refs || []).map((x, k) => `<span style="line-height:1.2;font-size:.72rem;text-align:center"><img src="${esc(x.url)}" alt="" style="height:56px;border-radius:6px;display:block" />REF_${k} ${ROLE[x.role] || x.role}</span>`).join("")}${r.start ? `<span style="line-height:1.2;font-size:.72rem;text-align:center"><img src="${esc(r.start)}" alt="" style="height:56px;border-radius:6px;display:block" />첫 화면</span>` : ""}</div>${esc(r.text)}`;
+        } catch (err) { box.textContent = err.message; }
+      }));
       document.getElementById("savestyle").onclick = async () => { it.plan.style = document.getElementById("style").value; await savePlan(); alert("저장했습니다."); };
       body.querySelectorAll("[data-prompt]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.prompt].prompt_en = el.value; savePlan(); }));
       body.querySelectorAll("[data-cap]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.cap].caption_ko = el.value; savePlan(); }));
@@ -581,6 +726,11 @@
             <td>${m.provider === "fal" ? (m.durations || [5]).join("/") + "초" : `<input type="number" min="3" max="15" data-sec="${i}" value="${m.seconds ?? 10}" title="예상 길이(초)" />초`}</td>
             <td><input type="text" data-nt="${i}" value="${esc(m.note || "")}" /></td></tr>`).join("")}
           </tbody></table></div>
+          <b style="font-size:.92rem;margin-top:8px">기준 이미지 모델 (캐릭터 시트 · 장소 · 키프레임)</b>
+          <div class="row-2"><label>모델 이름<input name="im_model" value="${esc(v.image?.model || u.image?.model || "gemini-nano-banana-2.1")}" /></label>
+            <label>크기<select name="im_size">${["1K", "2K"].map((z) => `<option ${z === (v.image?.size || u.image?.size || "1K") ? "selected" : ""}>${z}</option>`).join("")}</select></label></div>
+          <div class="row-2">${["1K", "2K"].map((z) => `<label>${z} 한 장 단가 ($)<input name="im_${z}" type="number" min="0" step="0.0001" value="${v.image?.rates?.[z] ?? u.image?.rates?.[z] ?? ""}" /></label>`).join("")}</div>
+          <p class="muted" style="font-size:.82rem;margin:0">같은 GEMINI_API_KEY를 씁니다. 2026년 12월 정가: Nano Banana 2.1 · 1K $0.0336, 2K $0.0504.</p>
           <details><summary class="muted" style="font-size:.86rem">고급: 모델 추가·삭제 (JSON)</summary>
             <p class="muted" style="font-size:.82rem">fal 모델은 fal.ai 모델 페이지의 Endpoint ID를 <code>t2v</code>(글→영상), <code>i2v</code>(사진→영상)에 넣습니다. 예:
             <code>{"id":"wan-hd","label":"Wan 2.5 HD","provider":"fal","t2v":"fal-ai/wan-25-preview/text-to-video","rates":{"1080p":0.15},"durations":[5,10],"res_field":true}</code></p>
@@ -595,6 +745,7 @@
           f.querySelectorAll("[data-sec]").forEach((el) => (list[+el.dataset.sec].seconds = Math.min(15, Math.max(3, +el.value || 10))));
           f.querySelectorAll("[data-rate]").forEach((el) => (list[+el.dataset.rate].rates[el.dataset.res] = Math.max(0, +el.value || 0)));
           v.monthly_cap_usd = Math.max(0, +f.cap.value || 0); v.default_model = f.def.value;
+          v.image = { model: f.im_model.value.trim() || "gemini-nano-banana-2.1", size: f.im_size.value, rates: { "1K": Math.max(0, +f.im_1K.value || 0), "2K": Math.max(0, +f.im_2K.value || 0) } };
         };
         document.getElementById("mapply").onclick = () => {
           try { const x = JSON.parse(document.getElementById("mjson").value); if (!Array.isArray(x)) throw new Error("목록([ ])이어야 합니다."); pull(); list = x; draw(); }
@@ -603,7 +754,7 @@
         document.getElementById("mreset").onclick = () => { if (!confirm("모델 목록과 단가를 기본값(2026년 12월 정가)으로 되돌릴까요?")) return; pull(); list = JSON.parse(JSON.stringify(u.defaults || [])); draw(); };
         f.onsubmit = async (e) => {
           e.preventDefault(); pull();
-          const value = { monthly_cap_usd: v.monthly_cap_usd, default_model: v.default_model, models: list };
+          const value = { monthly_cap_usd: v.monthly_cap_usd, default_model: v.default_model, models: list, image: v.image };
           const { error } = await sb.from("app_settings").upsert({ key: "ai_video", value, updated_at: new Date().toISOString() });
           if (error) return msg(document.getElementById("sfm"), error.message, false);
           S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
