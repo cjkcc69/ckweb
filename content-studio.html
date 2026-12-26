@@ -25,6 +25,12 @@
     .clip video { width: 100%; border-radius: 8px; background: #000; display: block; }
     .clip .ph { aspect-ratio: 9/16; border-radius: 8px; background: repeating-linear-gradient(45deg, #f1f3f8, #f1f3f8 10px, #e8ebf3 10px, #e8ebf3 20px); display: grid; place-items: center; color: var(--muted); text-align: center; padding: 8px; }
     .clip.wide video, .clip.wide .ph { aspect-ratio: 16/9; }
+    .gen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+    .gen select { width: auto; flex: 0 1 auto; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .86rem; background: #fff; max-width: 100%; }
+    .mtab { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    .mtab th, .mtab td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; vertical-align: top; }
+    .mtab input[type=number] { width: 88px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
+    .mtab input[type=text] { width: 100%; min-width: 120px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
     .caps .row { display: grid; grid-template-columns: 70px 70px 1fr 30px; gap: 6px; margin-bottom: 6px; }
     .caps input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .88rem; }
     .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -77,7 +83,22 @@
     if (!user) { location.replace("login.html?next=content-studio.html"); return; }
     if (!(await CK.isAdmin())) { root.innerHTML = `<div class="notice">관리자만 사용할 수 있습니다.</div>`; return; }
 
-    const S = { brands: [], cis: [], items: [], links: [], usage: null };
+    const S = { brands: [], cis: [], items: [], links: [], usage: null, pick: null };
+    // 모델 도우미
+    const models = () => S.usage?.models || [];
+    const modelOf = (id) => models().find((m) => m.id === id);
+    const ready = (m) => !!S.usage?.configured?.[m.provider];
+    const durOf = (m, d) => (m.provider === "fal" ? (m.durations.includes(+d) ? +d : m.durations[0]) : m.seconds);
+    const costOf = (m, res, d) => (durOf(m, d) * (m.rates[res] ?? 0)).toFixed(2);
+    function curPick() {
+      const en = models().filter((m) => m.enabled);
+      let p = S.pick || {};
+      let m = en.find((x) => x.id === p.model) || en.find((x) => x.id === S.usage?.defaultModel) || en[0];
+      if (!m) return null;
+      const res = m.rates[p.res] != null ? p.res : Object.keys(m.rates).includes("720p") ? "720p" : Object.keys(m.rates)[0];
+      S.pick = { model: m.id, res, dur: durOf(m, p.dur) };
+      return { m, ...S.pick };
+    }
     const STATUS = { idea: "아이디어", producing: "제작 중", edited: "편집 완료", scheduled: "업로드 예정", posted: "게시 완료" };
     const KIND = { ai_film: "AI 필름", real: "실사" };
     const q = () => new URLSearchParams(location.search);
@@ -112,7 +133,7 @@
       if (!u) return `<div class="panel budget"><span class="muted">AI 영상 서버 기능(film-gen)이 아직 준비되지 않았습니다.</span></div>`;
       const pct = Math.min(100, (u.spent / Math.max(u.cap, 0.01)) * 100);
       return `<div class="panel budget"><b>이번 달 AI 영상 비용</b><span>$${u.spent.toFixed(2)} / $${u.cap}</span><div class="bar"><div style="width:${pct}%"></div></div>
-        <span class="muted">${u.configured ? `모델 ${esc(u.model)}` : "⚠ GEMINI_API_KEY 미설정"}</span><a href="?tab=settings" class="btn btn-ghost btn-sm" data-nav="tab=settings">설정</a></div>`;
+        <span class="muted">Gemini ${u.configured?.gemini ? "✓" : "⚠ 키 없음"} · fal ${u.configured?.fal ? "✓" : "— 키 없음"}</span><a href="?tab=settings" class="btn btn-ghost btn-sm" data-nav="tab=settings">설정</a></div>`;
     }
     function shell(active, inner) {
       root.innerHTML = `${budgetHtml()}
@@ -275,11 +296,26 @@
     async function filmView(it) {
       const body = document.getElementById("body"), p = it.plan || {}, u = S.usage;
       const { data: clips } = await sb.from("ai_clips").select("*").eq("item_id", it.id).order("created_at");
-      const est = (r) => (u ? (u.estSeconds * (u.rates[r] ?? 0.4)).toFixed(2) : "?");
+      const pk = curPick();
+      const genCtl = (i, sc) => {
+        if (!pk) return `<p class="muted" style="font-size:.86rem">사용할 수 있는 영상 모델이 없습니다. 설정에서 모델을 켜 주세요.</p>`;
+        const m = pk.m;
+        const refNote = sc.uses_product && (it.ref_images || []).length
+          ? (m.refs === "first" ? "📷 첫 번째 참고 사진이 영상의 첫 화면이 됩니다 (화면 비율은 사진을 따름)" : m.refs === "multi" ? "📷 참고 사진을 보고 제품 모양을 지킵니다" : "")
+          : (sc.uses_product && m.refs === "first" && !m.t2v ? "⚠ 이 모델은 참고 사진이 필요합니다" : "");
+        return `<div class="gen" data-genrow="${i}">
+          <select data-m="${i}" title="모델">${models().filter((x) => x.enabled).map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? "selected" : ""}>${esc(x.label)}${ready(x) ? "" : " (키 미설정)"}</option>`).join("")}</select>
+          <select data-r="${i}" title="해상도">${Object.keys(m.rates).map((r) => `<option ${r === pk.res ? "selected" : ""}>${r}</option>`).join("")}</select>
+          ${m.provider === "fal" ? `<select data-d="${i}" title="길이">${m.durations.map((d) => `<option value="${d}" ${d === pk.dur ? "selected" : ""}>${d}초</option>`).join("")}</select>` : `<span class="muted" style="font-size:.82rem">최대 ${m.seconds}초 기준</span>`}
+          <button class="btn btn-primary btn-sm" data-gen="${i}">만들기 (~$${costOf(m, pk.res, pk.dur)})</button>
+        </div><p class="muted" style="font-size:.8rem;margin:4px 0 0">${esc(m.note || "")}${refNote ? " · " + refNote : ""}</p>`;
+      };
+      const canEdit = (c) => { const m = c.model_id ? modelOf(c.model_id) : models().find((x) => x.provider === "gemini"); return !!m?.edit; };
       const b = S.brands.find((x) => x.slug === it.brand_slug) || {};
       let pool = [...new Set([...(it.ref_images || []), b.hero_image, ...(b.gallery || [])].filter((x) => /^https:/.test(x || "")))];
       if (b.submission_id) { const { data: s } = await sb.from("brand_submissions").select("photos").eq("id", b.submission_id).maybeSingle(); pool = [...new Set([...pool, ...(s?.photos || [])])]; }
       const wide = it.aspect === "16:9" ? "wide" : "";
+      if (!body.isConnected) return;                      // 그사이 화면이 바뀌었으면 그리지 않음
       body.innerHTML = `
         <div class="panel" style="margin-bottom:14px">
           <h2 style="font-size:1.2rem">${esc(p.title)}</h2><p style="margin:6px 0"><b>${esc(p.logline)}</b></p>
@@ -297,16 +333,12 @@
             <p style="font-size:.9rem;margin:6px 0">${esc(sc.description_ko)}</p>
             <details><summary class="muted" style="font-size:.86rem">영상 지시문 (영어, 고칠 수 있음)</summary><textarea data-prompt="${i}" style="width:100%;min-height:110px;margin-top:6px">${esc(sc.prompt_en)}</textarea></details>
             <label style="display:flex;gap:8px;align-items:center;font-size:.88rem;margin-top:6px">자막<input data-cap="${i}" value="${esc(sc.caption_ko)}" maxlength="30" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px" /></label>
-            <div class="btns" style="margin-top:8px">
-              <button class="btn btn-ghost btn-sm" data-gen="${i}" data-res="360p">시안 만들기 · 360p (~$${est("360p")})</button>
-              <button class="btn btn-ghost btn-sm" data-gen="${i}" data-res="720p">720p (~$${est("720p")})</button>
-              <button class="btn btn-primary btn-sm" data-gen="${i}" data-res="1080p">고화질 1080p (~$${est("1080p")})</button>
-            </div><p class="form-msg" id="gm-${i}"></p>
+            ${genCtl(i, sc)}<p class="form-msg" id="gm-${i}"></p>
             <div class="clips">${cs.map((c) => `<div class="clip ${wide} ${c.chosen ? "on" : ""}">
               ${c.status === "done" ? `<video src="${esc(c.video_url)}" controls playsinline preload="metadata" crossorigin="anonymous"></video>` : `<div class="ph">${c.status === "running" ? "⏳ 만드는 중…<br />(1~5분)" : "❌ " + esc(c.error).slice(0, 80)}</div>`}
-              <div style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(c.resolution)}${c.parent_interaction_id ? " · 수정본" : ""}</span><span class="muted">$${Number(c.cost_usd).toFixed(2)}</span></div>
+              <div style="display:flex;justify-content:space-between;gap:4px;margin-top:4px"><span>${esc(modelOf(c.model_id)?.label || (c.model_id || "Gemini Omni"))} · ${esc(c.resolution)}${c.seconds ? " · " + Number(c.seconds) + "초" : ""}${c.parent_interaction_id ? " · 수정본" : ""}</span><span class="muted">$${Number(c.cost_usd).toFixed(2)}</span></div>
               ${c.status === "done" ? `<label class="check" style="font-size:.8rem"><input type="radio" name="pick-${i}" data-pick="${c.id}" ${c.chosen ? "checked" : ""} /> 이 장면 사용</label>
-                <div style="display:flex;gap:4px;margin-top:4px"><input data-edit="${c.id}" placeholder="수정 요청 (영어 권장)" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:.78rem" /><button class="btn btn-ghost btn-sm" data-editgo="${c.id}" data-scene="${i}" data-res="${esc(c.resolution)}" style="padding:2px 8px">↻</button></div>` : ""}
+                ${canEdit(c) ? `<div style="display:flex;gap:4px;margin-top:4px"><input data-edit="${c.id}" placeholder="수정 요청 (영어 권장)" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:.78rem" /><button class="btn btn-ghost btn-sm" data-editgo="${c.id}" data-scene="${i}" data-res="${esc(c.resolution)}" style="padding:2px 8px">↻</button></div>` : ""}` : ""}
             </div>`).join("")}</div>
           </div>`;
         }).join("")}
@@ -336,25 +368,35 @@
       body.querySelectorAll("[data-prompt]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.prompt].prompt_en = el.value; savePlan(); }));
       body.querySelectorAll("[data-cap]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.cap].caption_ko = el.value; savePlan(); }));
       // 생성
-      async function start(scene, res, extra, m) {
+      async function start(scene, sel, extra, m) {
         try {
           msg(m, "생성 요청 중…");
-          const r = await CK.fn("film-gen", { action: "start", itemId: it.id, scene, resolution: res, prompt: it.plan.scenes[scene].prompt_en, ...extra });
+          const r = await CK.fn("film-gen", { action: "start", itemId: it.id, scene, modelId: sel.model, resolution: sel.res, duration: sel.dur, prompt: it.plan.scenes[scene].prompt_en, ...extra });
           msg(m, r.clip.status === "done" ? "완성!" : "만드는 중입니다. 이 화면에서 자동으로 확인합니다.");
           S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
           itemView(it.id);
         } catch (err) { msg(m, err.message, false); }
       }
+      // 모델·해상도·길이 바꾸면 모든 장면에 같은 선택을 적용해 다시 그림
+      body.querySelectorAll("[data-m],[data-r],[data-d]").forEach((el) => (el.onchange = () => {
+        const i = el.dataset.m ?? el.dataset.r ?? el.dataset.d;
+        const row = body.querySelector(`[data-genrow="${i}"]`);
+        S.pick = { model: row.querySelector("[data-m]").value, res: el.dataset.m != null ? S.pick.res : row.querySelector("[data-r]").value, dur: row.querySelector("[data-d]")?.value ?? S.pick.dur };
+        clearTimeout(pollTimer); const y = window.scrollY; filmView(it).then(() => window.scrollTo(0, y));
+      }));
       body.querySelectorAll("[data-gen]").forEach((bt) => (bt.onclick = () => {
-        const i = +bt.dataset.gen, res = bt.dataset.res;
-        if (!confirm(`장면 ${i + 1}을(를) ${res}로 만들까요? 예상 비용 최대 $${est(res)}`)) return;
-        start(i, res, {}, document.getElementById("gm-" + i));
+        const i = +bt.dataset.gen, p = curPick();
+        if (!ready(p.m)) return alert(`${p.m.label}을(를) 쓰려면 Supabase Secrets에 ${p.m.provider === "fal" ? "FAL_KEY" : "GEMINI_API_KEY"}를 먼저 등록해 주세요.`);
+        if (!confirm(`장면 ${i + 1}을(를) ${p.m.label} · ${p.res}${p.m.provider === "fal" ? " · " + p.dur + "초" : ""}로 만들까요? 예상 비용 최대 $${costOf(p.m, p.res, p.dur)}`)) return;
+        start(i, p, {}, document.getElementById("gm-" + i));
       }));
       body.querySelectorAll("[data-editgo]").forEach((bt) => (bt.onclick = () => {
         const ins = body.querySelector(`[data-edit="${bt.dataset.editgo}"]`).value.trim();
         if (!ins) return alert("수정 요청을 적어 주세요. 예: Make the light warmer and slow the camera down.");
-        if (!confirm(`이 장면을 수정해 새로 만들까요? 예상 비용 최대 $${est(bt.dataset.res)}`)) return;
-        start(+bt.dataset.scene, bt.dataset.res, { parentClipId: bt.dataset.editgo, instruction: ins }, document.getElementById("gm-" + bt.dataset.scene));
+        const c0 = clips.find((x) => x.id === bt.dataset.editgo);
+        const em = (c0.model_id && modelOf(c0.model_id)) || models().find((x) => x.provider === "gemini");
+        if (!confirm(`이 장면을 수정해 새로 만들까요? 예상 비용 최대 $${costOf(em, bt.dataset.res)}`)) return;
+        start(+bt.dataset.scene, { model: em.id, res: bt.dataset.res }, { parentClipId: bt.dataset.editgo, instruction: ins }, document.getElementById("gm-" + bt.dataset.scene));
       }));
       body.querySelectorAll("[data-pick]").forEach((el) => (el.onchange = async () => {
         const c = clips.find((x) => x.id === el.dataset.pick);
@@ -519,23 +561,57 @@
     /* ---------- 설정 ---------- */
     async function tSettings() {
       const { data } = await sb.from("app_settings").select("value").eq("key", "ai_video").maybeSingle();
-      const v = data?.value || { monthly_cap_usd: 30, est_seconds: 10, rates: {} };
-      shell("settings", `
+      const v = data?.value || {};
+      const u = S.usage || {};
+      let list = JSON.parse(JSON.stringify(Array.isArray(v.models) && v.models.length ? v.models : (u.defaults || u.models || [])));
+      const PROV = { gemini: "Google Gemini", fal: "fal.ai" };
+      const draw = () => {
+        shell("settings", `
         <form class="panel form" id="sf"><b>AI 영상 예산</b>
-          <label>월 예산 상한 (달러) <span class="muted" style="font-weight:400">— 넘으면 생성이 자동으로 멈춥니다</span><input name="cap" type="number" min="0" step="1" value="${v.monthly_cap_usd}" /></label>
-          <label>장면 1개 예상 길이(초)<input name="sec" type="number" min="3" max="10" value="${v.est_seconds}" /></label>
-          <b style="font-size:.92rem;margin-top:6px">초당 단가 추정 (달러) <span class="muted" style="font-weight:400">— 구글 요금표가 바뀌면 고쳐 주세요</span></b>
-          <div class="row-2">${["360p", "720p", "1080p", "4k"].map((r) => `<label>${r}<input name="r_${r}" type="number" min="0" step="0.01" value="${v.rates?.[r] ?? ""}" /></label>`).join("")}</div>
-          <p class="muted" style="font-size:.84rem">비용은 장면 하나를 최대 길이로 만든다고 보고 미리 잡아 둡니다(실패한 생성은 0원 처리). 실제 청구액은 Google AI Studio의 사용량·결제 화면에서 확인하세요.</p>
+          <label>월 예산 상한 (달러) <span class="muted" style="font-weight:400">— 모든 모델 합계, 넘으면 생성이 자동으로 멈춥니다</span><input name="cap" type="number" min="0" step="1" value="${v.monthly_cap_usd ?? 30}" /></label>
+          <label>기본 모델<select name="def">${list.filter((m) => m.enabled !== false).map((m) => `<option value="${esc(m.id)}" ${m.id === (v.default_model || u.defaultModel) ? "selected" : ""}>${esc(m.label || m.id)}</option>`).join("")}</select></label>
+          <b style="font-size:.92rem;margin-top:8px">영상 모델 · 초당 단가 (달러)</b>
+          <p class="muted" style="font-size:.84rem;margin:0">2026년 12월 정가로 넣어 두었습니다. 요금표가 바뀌면 여기서 고쳐 주세요. 비용은 <b>길이 × 초당 단가</b>로 미리 잡고, 실패한 생성은 0원 처리합니다.</p>
+          <div style="overflow-x:auto"><table class="mtab"><thead><tr><th>사용</th><th>모델</th><th>연결</th><th>해상도별 단가</th><th>길이</th><th>메모</th></tr></thead><tbody>
+          ${list.map((m, i) => `<tr>
+            <td><input type="checkbox" data-en="${i}" ${m.enabled !== false ? "checked" : ""} /></td>
+            <td><input type="text" data-lb="${i}" value="${esc(m.label || m.id)}" /><div class="muted" style="font-size:.76rem">${esc(m.model || m.t2v || m.i2v || "")}</div></td>
+            <td>${PROV[m.provider] || esc(m.provider)}<div style="font-size:.76rem">${u.configured?.[m.provider] ? "✓ 키 있음" : `<span style="color:#c0392b">${m.provider === "fal" ? "FAL_KEY" : "GEMINI_API_KEY"} 없음</span>`}</div></td>
+            <td>${Object.entries(m.rates || {}).map(([r, x]) => `<label style="display:inline-flex;gap:4px;align-items:center;margin:0 6px 4px 0;font-weight:400">${r}<input type="number" min="0" step="0.0001" data-rate="${i}" data-res="${r}" value="${x}" /></label>`).join("")}</td>
+            <td>${m.provider === "fal" ? (m.durations || [5]).join("/") + "초" : `<input type="number" min="3" max="15" data-sec="${i}" value="${m.seconds ?? 10}" title="예상 길이(초)" />초`}</td>
+            <td><input type="text" data-nt="${i}" value="${esc(m.note || "")}" /></td></tr>`).join("")}
+          </tbody></table></div>
+          <details><summary class="muted" style="font-size:.86rem">고급: 모델 추가·삭제 (JSON)</summary>
+            <p class="muted" style="font-size:.82rem">fal 모델은 fal.ai 모델 페이지의 Endpoint ID를 <code>t2v</code>(글→영상), <code>i2v</code>(사진→영상)에 넣습니다. 예:
+            <code>{"id":"wan-hd","label":"Wan 2.5 HD","provider":"fal","t2v":"fal-ai/wan-25-preview/text-to-video","rates":{"1080p":0.15},"durations":[5,10],"res_field":true}</code></p>
+            <textarea id="mjson" style="width:100%;min-height:180px;font-family:monospace;font-size:.78rem">${esc(JSON.stringify(list, null, 1))}</textarea>
+            <div class="btns"><button type="button" class="btn btn-ghost btn-sm" id="mapply">JSON 적용</button><button type="button" class="btn btn-ghost btn-sm" id="mreset">기본 목록으로 되돌리기</button></div></details>
           <button class="btn btn-primary btn-sm" style="justify-self:start">저장</button><p class="form-msg" id="sfm"></p></form>`);
-      document.getElementById("sf").onsubmit = async (e) => {
-        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-        const value = { monthly_cap_usd: Math.max(0, +f.cap || 0), est_seconds: Math.min(10, Math.max(3, +f.sec || 10)), rates: Object.fromEntries(["360p", "720p", "1080p", "4k"].map((r) => [r, Math.max(0, +f["r_" + r] || 0)])) };
-        const { error } = await sb.from("app_settings").upsert({ key: "ai_video", value, updated_at: new Date().toISOString() });
-        if (error) return msg(document.getElementById("sfm"), error.message, false);
-        S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
-        msg(document.getElementById("sfm"), "저장했습니다.");
+        const f = document.getElementById("sf");
+        const pull = () => {
+          f.querySelectorAll("[data-en]").forEach((el) => (list[+el.dataset.en].enabled = el.checked));
+          f.querySelectorAll("[data-lb]").forEach((el) => (list[+el.dataset.lb].label = el.value.trim()));
+          f.querySelectorAll("[data-nt]").forEach((el) => (list[+el.dataset.nt].note = el.value.trim()));
+          f.querySelectorAll("[data-sec]").forEach((el) => (list[+el.dataset.sec].seconds = Math.min(15, Math.max(3, +el.value || 10))));
+          f.querySelectorAll("[data-rate]").forEach((el) => (list[+el.dataset.rate].rates[el.dataset.res] = Math.max(0, +el.value || 0)));
+          v.monthly_cap_usd = Math.max(0, +f.cap.value || 0); v.default_model = f.def.value;
+        };
+        document.getElementById("mapply").onclick = () => {
+          try { const x = JSON.parse(document.getElementById("mjson").value); if (!Array.isArray(x)) throw new Error("목록([ ])이어야 합니다."); pull(); list = x; draw(); }
+          catch (err) { msg(document.getElementById("sfm"), "JSON 오류: " + err.message, false); }
+        };
+        document.getElementById("mreset").onclick = () => { if (!confirm("모델 목록과 단가를 기본값(2026년 12월 정가)으로 되돌릴까요?")) return; pull(); list = JSON.parse(JSON.stringify(u.defaults || [])); draw(); };
+        f.onsubmit = async (e) => {
+          e.preventDefault(); pull();
+          const value = { monthly_cap_usd: v.monthly_cap_usd, default_model: v.default_model, models: list };
+          const { error } = await sb.from("app_settings").upsert({ key: "ai_video", value, updated_at: new Date().toISOString() });
+          if (error) return msg(document.getElementById("sfm"), error.message, false);
+          S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
+          const kept = new Set((S.usage?.models || []).map((m) => m.id)), dropped = list.filter((m) => !kept.has(m.id)).map((m) => m.id || "?");
+          msg(document.getElementById("sfm"), dropped.length ? `저장했습니다. 형식이 맞지 않아 무시된 모델: ${dropped.join(", ")}` : "저장했습니다.", !dropped.length);
+        };
       };
+      draw();
     }
 
     await load();

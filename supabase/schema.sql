@@ -632,3 +632,32 @@ grant execute on function public.link_stats() to authenticated;
 
 grant select, insert, update, delete on public.app_settings, public.content_items, public.ai_clips, public.short_links to authenticated;
 grant select, insert, update, delete on public.app_settings, public.content_items, public.ai_clips, public.short_links to service_role;
+
+-- =========================================================
+-- 12. 영상 모델 골라 쓰기 (Gemini Omni / fal: Kling, Wan …)
+-- =========================================================
+alter table public.ai_clips add column if not exists model_id text not null default '';
+alter table public.ai_clips add column if not exists provider text not null default 'gemini';
+alter table public.ai_clips add column if not exists seconds  numeric not null default 0;
+alter table public.ai_clips add column if not exists job      jsonb not null default '{}'::jsonb;
+
+create or replace function public.protect_clip_fields()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.item_id := old.item_id; new.scene := old.scene; new.prompt := old.prompt; new.resolution := old.resolution;
+    new.status := old.status; new.interaction_id := old.interaction_id; new.parent_interaction_id := old.parent_interaction_id;
+    new.error := old.error; new.video_url := old.video_url; new.cost_usd := old.cost_usd; new.created_at := old.created_at;
+    new.model_id := old.model_id; new.provider := old.provider; new.seconds := old.seconds; new.job := old.job;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+revoke execute on function public.protect_clip_fields() from public, anon, authenticated;
+
+-- 모델 목록(2026년 12월 정가)이 없으면 넣고, 예전 단일 단가 설정은 지움
+update public.app_settings
+   set value = (value - 'rates' - 'est_seconds')
+               || jsonb_build_object('default_model', 'omni-1.2', 'models', '[{"id":"omni-1.2","label":"Gemini Omni 1.2 Flash","provider":"gemini","model":"gemini-omni-1.2-flash","rates":{"360p":0.024,"720p":0.0745,"1080p":0.1093,"4k":0.2136},"seconds":10,"refs":"multi","edit":true,"enabled":true,"note":"기본 · 제품 사진 3장까지 참고 · 대화로 수정"},{"id":"omni-1.1","label":"Gemini Omni 1.1 Flash","provider":"gemini","model":"gemini-omni-1.1-flash","rates":{"360p":0.03,"720p":0.1,"1080p":0.15,"4k":0.3},"seconds":10,"refs":"multi","edit":true,"enabled":false,"note":"이전 버전 (2026-12-03부터 1.2로 연결됨)"},{"id":"wan-2.5","label":"Wan 2.5","provider":"fal","t2v":"fal-ai/wan-25-preview/text-to-video","i2v":"fal-ai/wan-25-preview/image-to-video","rates":{"480p":0.05,"720p":0.1,"1080p":0.15},"durations":[5,10],"res_field":true,"refs":"first","edit":false,"enabled":true,"note":"저렴한 시안용 · 제품 사진을 첫 장면으로"},{"id":"kling-2.5","label":"Kling 2.5 Turbo Pro","provider":"fal","t2v":"fal-ai/kling-video/v2.5-turbo/pro/text-to-video","i2v":"fal-ai/kling-video/v2.5-turbo/pro/image-to-video","rates":{"1080p":0.07},"durations":[5,10],"res_field":false,"refs":"first","edit":false,"enabled":true,"note":"자연스러운 움직임 · 제품 사진을 첫 장면으로"}]'::jsonb),
+       updated_at = now()
+ where key = 'ai_video' and not (value ? 'models');
