@@ -4,7 +4,6 @@
    ========================================================= */
 (function () {
   const MENU = [
-    { key: "home",     label: "홈",          href: "index.html" },
     { key: "apps",     label: "앱",          href: "apps.html" },
     { key: "shop",     label: "CK쇼핑몰",    href: "shop.html", cls: "mall" },
     { key: "launch",   label: "브랜드 런칭",  href: "brand-launch.html" },
