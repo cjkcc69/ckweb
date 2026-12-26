@@ -22,3 +22,9 @@ verify_jwt = false
 
 [functions.social]
 verify_jwt = false
+
+[functions.content-ai]
+verify_jwt = false
+
+[functions.film-gen]
+verify_jwt = false

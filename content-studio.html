@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>콘텐츠 스튜디오 | CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/partner.css" />
+  <style>
+    .budget { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .9rem; }
+    .budget .bar { flex: 1; min-width: 160px; height: 8px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; }
+    .budget .bar div { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .kind { font-size: .75rem; padding: 3px 9px; border-radius: 99px; font-weight: 700; }
+    .kind.ai_film { background: #efe9ff; color: #5b3fd1; } .kind.real { background: #fff0e6; color: #c2570c; }
+    .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .item { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+    .item:hover { border-color: var(--primary); }
+    .scene { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: #fff; }
+    .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+    .clip { border: 2px solid var(--border); border-radius: 12px; padding: 6px; font-size: .8rem; }
+    .clip.on { border-color: var(--primary); background: #f5f7ff; }
+    .clip video { width: 100%; border-radius: 8px; background: #000; display: block; }
+    .clip .ph { aspect-ratio: 9/16; border-radius: 8px; background: repeating-linear-gradient(45deg, #f1f3f8, #f1f3f8 10px, #e8ebf3 10px, #e8ebf3 20px); display: grid; place-items: center; color: var(--muted); text-align: center; padding: 8px; }
+    .clip.wide video, .clip.wide .ph { aspect-ratio: 16/9; }
+    .caps .row { display: grid; grid-template-columns: 70px 70px 1fr 30px; gap: 6px; margin-bottom: 6px; }
+    .caps input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .88rem; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal .d { min-height: 92px; border: 1px solid var(--border); border-radius: 10px; padding: 6px; font-size: .78rem; background: #fff; }
+    .cal .d.out { opacity: .4; } .cal .d.today { border-color: var(--primary); }
+    .cal .d b { display: block; margin-bottom: 4px; }
+    .cal .ev { display: block; padding: 2px 6px; border-radius: 6px; margin-bottom: 3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0; width: 100%; text-align: left; font: inherit; }
+    .cal .ev.ai_film { background: #efe9ff; } .cal .ev.real { background: #fff0e6; }
+    .warn { background: #fff6e5; color: #8a5a00; border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin: 6px 0; }
+    .stage { background: #0f1420; border-radius: 14px; padding: 10px; display: grid; place-items: center; }
+    .stage video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
+    .script td, .script th { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: .9rem; }
+    .script { width: 100%; border-collapse: collapse; }
+    .photo-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+    .photo-pick label { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid transparent; cursor: pointer; }
+    .photo-pick label.on { border-color: var(--primary); }
+    .photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-pick input { position: absolute; top: 6px; left: 6px; }
+    .progress { height: 8px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+  </style>
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head" style="padding:40px 0 10px">
+      <div class="container">
+        <p class="muted" style="font-size:.9rem"><a href="admin.html?tab=videos"><u>관리자</u></a> › 콘텐츠 스튜디오</p>
+        <h1>콘텐츠 스튜디오</h1>
+        <p>투 트랙 — <b>AI 필름</b>(상상력 넘치는 고급 영상)과 <b>실사 숏폼</b>(재미있는 휴대폰 영상)을 기획하고 만들고, 링크로 성과를 봅니다.</p>
+      </div>
+    </div>
+    <div class="container" id="root" style="padding-bottom:80px"><p class="empty">불러오는 중…</p></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/ci.js"></script>
+  <script src="assets/vendor/mp4-muxer.js"></script>
+  <script src="assets/video.js"></script>
+  <script src="assets/compose.js"></script>
+  <script>
+  (async function () {
+    const { esc, won } = CK, sb = CK.sb, root = document.getElementById("root");
+    if (!CK.configured) { root.innerHTML = CK.setupNotice("콘텐츠 스튜디오"); return; }
+    const user = await CK.getUser();
+    if (!user) { location.replace("login.html?next=content-studio.html"); return; }
+    if (!(await CK.isAdmin())) { root.innerHTML = `<div class="notice">관리자만 사용할 수 있습니다.</div>`; return; }
+
+    const S = { brands: [], cis: [], items: [], links: [], usage: null };
+    const STATUS = { idea: "아이디어", producing: "제작 중", edited: "편집 완료", scheduled: "업로드 예정", posted: "게시 완료" };
+    const KIND = { ai_film: "AI 필름", real: "실사" };
+    const q = () => new URLSearchParams(location.search);
+    const go = (params) => { history.pushState(null, "", "content-studio.html" + (params ? "?" + params : "")); route(); };
+    window.addEventListener("popstate", route);
+    const site = location.origin;
+    const linkUrl = (code) => `${site.replace(/^https?:\/\/(www\.)?/, "")}/go/?${code}`;
+    const msg = (el, t, ok = true) => { if (!el) return; el.className = "form-msg " + (ok ? "ok" : "err"); el.textContent = t; };
+
+    async function load() {
+      const [b, c, i, l] = await Promise.all([
+        sb.from("brands").select("slug,name,theme,hero_image,gallery,submission_id,category").order("created_at", { ascending: false }),
+        sb.from("brand_ci").select("id,brand_slug,brand_name,selected,submission_id,status").order("updated_at", { ascending: false }),
+        sb.from("content_items").select("*").order("created_at", { ascending: false }),
+        sb.rpc("link_stats"),
+      ]);
+      S.brands = b.data || []; S.cis = c.data || []; S.items = i.data || []; S.links = l.data || [];
+      try { S.usage = await CK.fn("film-gen", { action: "usage" }); } catch (e) { S.usage = null; }
+    }
+    const brandName = (slug) => S.brands.find((x) => x.slug === slug)?.name || "";
+    const ciFor = (slug, ciId) => S.cis.find((c) => c.id === ciId) || S.cis.find((c) => c.brand_slug === slug && c.status === "final") || S.cis.find((c) => c.brand_slug === slug);
+    // 브랜드 CI가 없으면 브랜드 페이지 컬러로 대신
+    function selectedFor(item) {
+      const ci = ciFor(item.brand_slug, item.ci_id);
+      if (ci?.selected?.palette || ci?.selected?.logo) return { selected: ci.selected, brandName: ci.selected?.name || ci.brand_name };
+      const b = S.brands.find((x) => x.slug === item.brand_slug) || {};
+      return { brandName: b.name || "CK", selected: { name: b.name, palette: { colors: [{ role: "primary", hex: b.theme?.primary || "#2f5bea" }, { role: "accent", hex: b.theme?.accent || "#e4577e" }, { role: "dark", hex: "#1d2433" }, { role: "light", hex: "#ffffff" }] } } };
+    }
+
+    function budgetHtml() {
+      const u = S.usage;
+      if (!u) return `<div class="panel budget"><span class="muted">AI 영상 서버 기능(film-gen)이 아직 준비되지 않았습니다.</span></div>`;
+      const pct = Math.min(100, (u.spent / Math.max(u.cap, 0.01)) * 100);
+      return `<div class="panel budget"><b>이번 달 AI 영상 비용</b><span>$${u.spent.toFixed(2)} / $${u.cap}</span><div class="bar"><div style="width:${pct}%"></div></div>
+        <span class="muted">${u.configured ? `모델 ${esc(u.model)}` : "⚠ GEMINI_API_KEY 미설정"}</span><a href="?tab=settings" class="btn btn-ghost btn-sm" data-nav="tab=settings">설정</a></div>`;
+    }
+    function shell(active, inner) {
+      root.innerHTML = `${budgetHtml()}
+        <nav class="ptabs" style="margin-top:14px">${[["items", "콘텐츠"], ["calendar", "달력"], ["links", "링크 · 성과"], ["settings", "설정"]].map(([k, l]) => `<button data-nav="tab=${k}" class="${k === active ? "on" : ""}">${l}</button>`).join("")}
+          <a class="btn btn-ghost btn-sm" href="admin.html?tab=videos" style="margin-left:auto">영상 탭으로 →</a></nav>
+        <div id="tab">${inner}</div>`;
+      root.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); go(b.dataset.nav); }));
+    }
+
+    function route() {
+      const p = q();
+      if (p.get("item")) return itemView(p.get("item"));
+      const tab = p.get("tab") || "items";
+      (({ items: tItems, calendar: tCalendar, links: tLinks, settings: tSettings })[tab] || tItems)();
+    }
+
+    /* ---------- 콘텐츠 목록 + 새 기획 ---------- */
+    function brandSelect(name = "brand") {
+      return `<select name="${name}" required><option value="">브랜드 선택</option>${S.brands.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join("")}</select>`;
+    }
+    function tItems() {
+      shell("items", `
+        <div class="row-2" style="gap:14px;margin-bottom:16px">
+          <form class="panel form" id="nf">
+            <b>✨ AI 필름 기획</b><p class="muted" style="font-size:.86rem">브랜드 CI를 바탕으로 AI가 고급스러운 브랜드 필름 콘셉트와 장면 연출을 만듭니다.</p>
+            <label>브랜드${brandSelect()}</label>
+            <div class="row-2"><label>화면<select name="aspect"><option value="9:16">세로 9:16</option><option value="16:9">가로 16:9</option></select></label>
+              <label>인물<select name="people"><option value="1">가상 인물 허용</option><option value="0">인물 없음</option></select></label></div>
+            <label>원하는 분위기 (선택)<input name="hint" placeholder="예: 새벽 안개 속 유리 온실, 몽환적이고 우아하게" maxlength="300" /></label>
+            <button class="btn btn-primary btn-sm" style="justify-self:start">콘셉트 만들기</button><p class="form-msg" id="nfm"></p>
+          </form>
+          <form class="panel form" id="nr">
+            <b>😂 실사 숏폼 아이디어</b><p class="muted" style="font-size:.86rem">휴대폰으로 찍는 재미있는 영상 아이디어와 대본을 받습니다.</p>
+            <label>브랜드${brandSelect()}</label>
+            <label>개수<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>
+            <label>요청사항 (선택)<input name="hint" placeholder="예: 대표가 직접 출연, 사무실에서, 공감 코미디" maxlength="300" /></label>
+            <button class="btn btn-accent btn-sm" style="justify-self:start">아이디어 받기</button><p class="form-msg" id="nrm"></p>
+          </form>
+        </div>
+        <div id="ideas"></div>
+        <h3 style="margin:18px 0 10px">진행 중인 콘텐츠</h3>
+        ${S.items.length ? `<div class="items">${S.items.map(itemCard).join("")}</div>` : `<div class="panel empty">아직 기획한 콘텐츠가 없습니다.</div>`}`);
+      root.querySelectorAll("[data-item]").forEach((b) => (b.onclick = () => go("item=" + b.dataset.item)));
+      document.getElementById("nf").onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), m = document.getElementById("nfm"), btn = f.querySelector("button");
+        btn.disabled = true; msg(m, "AI가 기획하는 중… (20~40초)");
+        try {
+          const ci = ciFor(v.brand);
+          const out = await CK.fn("content-ai", { action: "film_concept", brandSlug: v.brand, ciId: ci?.id, aspect: v.aspect, hint: v.hint, people: v.people === "1" });
+          const b = S.brands.find((x) => x.slug === v.brand);
+          const refs = [b?.hero_image, ...(b?.gallery || [])].filter((u) => /^https:/.test(u || "")).slice(0, 2);
+          const { data, error } = await sb.from("content_items").insert({ kind: "ai_film", brand_slug: v.brand, ci_id: ci?.id || null, title: out.plan.title || "AI 필름", aspect: v.aspect, plan: { ...out.plan, people: v.people === "1", warnings: out.warnings }, ref_images: refs }).select("id").single();
+          if (error) throw error;
+          go("item=" + data.id);
+        } catch (err) { msg(m, err.message, false); btn.disabled = false; }
+      };
+      document.getElementById("nr").onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), m = document.getElementById("nrm"), btn = f.querySelector("button");
+        btn.disabled = true; msg(m, "AI가 아이디어를 내는 중… (20~40초)");
+        try {
+          const ci = ciFor(v.brand);
+          const out = await CK.fn("content-ai", { action: "real_ideas", brandSlug: v.brand, ciId: ci?.id, count: +v.count, hint: v.hint });
+          m.textContent = "";
+          renderIdeas(out.ideas, v.brand, ci?.id);
+        } catch (err) { msg(m, err.message, false); }
+        btn.disabled = false;
+      };
+    }
+    function itemCard(it) {
+      return `<button class="item" data-item="${it.id}"><span style="display:flex;justify-content:space-between;gap:6px"><span class="kind ${it.kind}">${KIND[it.kind]}</span><span class="pill">${STATUS[it.status]}</span></span>
+        <b>${esc(it.title || "제목 없음")}</b><span class="muted" style="font-size:.85rem">${esc(brandName(it.brand_slug))}${it.planned_date ? " · 📅 " + esc(it.planned_date) : ""}</span></button>`;
+    }
+    function renderIdeas(ideas, brand, ciId) {
+      const el = document.getElementById("ideas");
+      el.innerHTML = `<h3 style="margin:6px 0 10px">아이디어 ${ideas.length}개 — 마음에 드는 것을 콘텐츠로 추가하세요</h3><div class="items">${ideas.map((d, i) => `
+        <div class="item" style="cursor:default"><span class="kind real">${esc(d.format)}</span><b>${esc(d.title)}</b>
+          <span style="font-size:.88rem">🎬 ${esc(d.hook)}</span><span class="muted" style="font-size:.82rem">${d.scenes.length}장면 · 약 ${d.duration_sec}초 · ${esc(d.cast)}</span>
+          ${d.warnings?.length ? `<div class="warn">⚠ ${d.warnings.map((w) => `“${esc(w.match)}” ${esc(w.why)}`).join("<br />")}</div>` : ""}
+          <button class="btn btn-primary btn-sm" data-add="${i}" style="align-self:flex-start;margin-top:auto">콘텐츠로 추가</button></div>`).join("")}</div>`;
+      el.querySelectorAll("[data-add]").forEach((b) => (b.onclick = async () => {
+        const d = ideas[+b.dataset.add]; b.disabled = true;
+        const { data, error } = await sb.from("content_items").insert({ kind: "real", brand_slug: brand, ci_id: ciId || null, title: d.title, plan: d, aspect: "9:16" }).select("id").single();
+        if (error) { alert(error.message); b.disabled = false; return; }
+        go("item=" + data.id);
+      }));
+    }
+
+    /* ---------- 콘텐츠 상세 ---------- */
+    let pollTimer = null;
+    async function itemView(id) {
+      clearTimeout(pollTimer);
+      await load();
+      const it = S.items.find((x) => x.id === id);
+      if (!it) { shell("items", `<div class="notice">콘텐츠를 찾을 수 없습니다.</div>`); return; }
+      const head = `
+        <p><a href="?" data-nav=""><u>← 콘텐츠 목록</u></a></p>
+        <form class="panel form" id="ih" style="margin:10px 0 16px">
+          <div class="row-2"><label>제목 <span class="kind ${it.kind}">${KIND[it.kind]}</span><input name="title" value="${esc(it.title)}" maxlength="80" /></label>
+            <label>브랜드<select name="brand_slug">${S.brands.map((b) => `<option value="${esc(b.slug)}" ${b.slug === it.brand_slug ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label></div>
+          <div class="row-2"><label>상태<select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === it.status ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+            <label>업로드 예정일<input type="date" name="planned_date" value="${esc(it.planned_date || "")}" /></label></div>
+          <div class="btns"><button class="btn btn-primary btn-sm">저장</button><button type="button" class="btn btn-ghost btn-sm" id="idel">삭제</button>
+            ${it.video_id ? `<a class="btn btn-ghost btn-sm" href="admin.html?tab=videos">완성 영상 보기 (영상 탭)</a>` : ""}</div><p class="form-msg" id="ihm"></p>
+        </form>`;
+      shell("items", head + `<div id="body"></div>`);
+      root.querySelector('[data-nav=""]').onclick = (e) => { e.preventDefault(); go(""); };
+      document.getElementById("ih").onsubmit = async (e) => {
+        e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
+        const { error } = await sb.from("content_items").update({ title: v.title.trim(), brand_slug: v.brand_slug, status: v.status, planned_date: v.planned_date || null, updated_at: new Date().toISOString() }).eq("id", it.id);
+        error ? msg(document.getElementById("ihm"), error.message, false) : msg(document.getElementById("ihm"), "저장했습니다.");
+        Object.assign(it, { title: v.title.trim(), brand_slug: v.brand_slug, status: v.status, planned_date: v.planned_date || null });
+      };
+      document.getElementById("idel").onclick = async () => { if (confirm("이 콘텐츠 기획을 삭제할까요? (만든 장면 기록도 함께 삭제됩니다)")) { await sb.from("content_items").delete().eq("id", it.id); go(""); } };
+      it.kind === "ai_film" ? filmView(it) : realView(it);
+    }
+
+    // 추적 링크 선택/생성 UI (마지막 화면에 주소 표시)
+    function linkPicker(it) {
+      const mine = S.links;
+      const base = (it.brand_slug || "ck").replace(/[^a-z0-9-]/g, "").slice(0, 24) || "ck";
+      let n = 1; while (S.links.some((l) => l.code === `${base}-${String(n).padStart(2, "0")}`)) n++;
+      const sug = `${base}-${String(n).padStart(2, "0")}`;
+      return `<label>마지막 화면 주소 (추적 링크)<select name="link"><option value="">링크 없이 ckapplication.com</option>${mine.map((l) => `<option value="${esc(l.code)}">${esc(linkUrl(l.code))} · ${esc(l.label)}</option>`).join("")}<option value="__new">+ 새 링크: ${esc(linkUrl(sug))}</option></select></label><input type="hidden" name="sug" value="${esc(sug)}" />`;
+    }
+    async function ensureLink(v, it) {
+      if (v.link !== "__new") return v.link || "";
+      const target = it.brand_slug ? `/brand.html?b=${encodeURIComponent(it.brand_slug)}` : "/brand-launch.html";
+      const { error } = await sb.from("short_links").insert({ code: v.sug, target, label: it.title.slice(0, 40), item_id: it.id });
+      if (error) throw new Error("링크를 만들지 못했습니다: " + error.message);
+      S.links.unshift({ code: v.sug, label: it.title, target, clicks: 0, orders: 0, revenue: 0 });
+      return v.sug;
+    }
+    async function brandData(it, v, code) {
+      const s = selectedFor(it);
+      return await CKVideo.prepare({ ...s, cta: (v.cta || "CK쇼핑몰에서 만나요").trim(), url: code ? linkUrl(code) : site.replace(/^https?:\/\/(www\.)?/, "") });
+    }
+    async function saveVideo(it, out, extra) {
+      const st = sb.storage.from("brand-media"), dir = `${user.id}/videos/${it.id.slice(0, 8)}-${Date.now()}`;
+      if (out.blob.size > 50 * 1048576) throw new Error("파일이 50MB를 넘습니다. 길이를 줄여 주세요.");
+      const up = await st.upload(dir + ".mp4", out.blob, { contentType: "video/mp4" });
+      if (up.error) throw up.error;
+      let thumbUrl = "";
+      const th = await out.thumbnail().catch(() => null);
+      if (th) { const t = await st.upload(dir + ".jpg", th, { contentType: "image/jpeg" }); if (!t.error) thumbUrl = st.getPublicUrl(dir + ".jpg").data.publicUrl; }
+      const row = { brand_slug: it.brand_slug, ci_id: it.ci_id, format: it.aspect, duration_sec: Math.round(out.duration * 10) / 10, video_url: st.getPublicUrl(dir + ".mp4").data.publicUrl, thumbnail_url: thumbUrl, is_published: false, ...extra };
+      const { data, error } = await sb.from("brand_videos").insert(row).select("id").single();
+      if (error) throw error;
+      await sb.from("content_items").update({ video_id: data.id, status: "edited", updated_at: new Date().toISOString() }).eq("id", it.id);
+      if (extra._link) await sb.from("short_links").update({ video_id: data.id }).eq("code", extra._link);
+      return data.id;
+    }
+    function resultBox(out, onSave) {
+      const url = URL.createObjectURL(out.blob);
+      return { html: `<div class="stage" style="margin-top:12px"><video src="${url}" controls playsinline></video></div>
+        <p class="form-msg ok">완성 · ${(out.blob.size / 1048576).toFixed(1)}MB · ${out.duration.toFixed(1)}초 · ${out.hasAudio ? "소리 포함" : "소리 없음"}${out.audioWarning ? " — " + esc(out.audioWarning) : ""}</p>
+        <div class="btns"><a class="btn btn-ghost btn-sm" href="${url}" download="ck-content.mp4">MP4 받기</a><button class="btn btn-accent btn-sm" id="savev">영상 모음에 저장</button></div><p class="form-msg" id="svm"></p>`, bind: () => (document.getElementById("savev").onclick = onSave) };
+    }
+
+    /* ----- AI 필름 ----- */
+    async function filmView(it) {
+      const body = document.getElementById("body"), p = it.plan || {}, u = S.usage;
+      const { data: clips } = await sb.from("ai_clips").select("*").eq("item_id", it.id).order("created_at");
+      const est = (r) => (u ? (u.estSeconds * (u.rates[r] ?? 0.4)).toFixed(2) : "?");
+      const b = S.brands.find((x) => x.slug === it.brand_slug) || {};
+      let pool = [...new Set([...(it.ref_images || []), b.hero_image, ...(b.gallery || [])].filter((x) => /^https:/.test(x || "")))];
+      if (b.submission_id) { const { data: s } = await sb.from("brand_submissions").select("photos").eq("id", b.submission_id).maybeSingle(); pool = [...new Set([...pool, ...(s?.photos || [])])]; }
+      const wide = it.aspect === "16:9" ? "wide" : "";
+      body.innerHTML = `
+        <div class="panel" style="margin-bottom:14px">
+          <h2 style="font-size:1.2rem">${esc(p.title)}</h2><p style="margin:6px 0"><b>${esc(p.logline)}</b></p>
+          <p class="muted" style="font-size:.9rem">${esc(p.mood)}</p><p class="muted" style="font-size:.88rem">🎵 음악 방향: ${esc(p.music)} <span>(영상 소리는 AI가 만들 수 있고, 업로드 앱의 음원을 붙여도 됩니다)</span></p>
+          ${p.warnings?.length ? `<div class="warn">⚠ ${p.warnings.map((w) => `“${esc(w.match)}” ${esc(w.why)}`).join("<br />")}</div>` : ""}
+          <details style="margin-top:6px"><summary class="muted" style="font-size:.86rem">공통 스타일 문장 (영어)</summary><textarea id="style" style="width:100%;min-height:70px;margin-top:6px">${esc(p.style)}</textarea><button class="btn btn-ghost btn-sm" id="savestyle">저장</button></details>
+        </div>
+        <div class="panel" style="margin-bottom:14px"><b>제품 참고 사진</b> <span class="muted" style="font-size:.86rem">(제품이 나오는 장면에 넣어 실제 모양을 지키게 합니다 · 최대 3장)</span>
+          <div class="photo-pick" id="pp" style="margin-top:8px">${pool.map((x, i) => `<label class="${(it.ref_images || []).includes(x) ? "on" : ""}"><input type="checkbox" data-i="${i}" ${(it.ref_images || []).includes(x) ? "checked" : ""} /><img src="${esc(x)}" alt="" /></label>`).join("") || `<span class="muted" style="font-size:.86rem">브랜드 사진이 없습니다.</span>`}</div>
+          <label class="btn btn-ghost btn-sm" style="margin-top:8px;display:inline-flex">+ 제품 사진 올리기<input type="file" id="addp" accept="image/*" hidden /></label></div>
+        ${(p.scenes || []).map((sc, i) => {
+          const cs = (clips || []).filter((c) => c.scene === i);
+          return `<div class="scene" data-scene="${i}">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>장면 ${i + 1}. ${esc(sc.title)}</b><span class="muted" style="font-size:.85rem">${esc(sc.camera)}${sc.uses_product ? " · 📦 제품 등장" : ""}</span></div>
+            <p style="font-size:.9rem;margin:6px 0">${esc(sc.description_ko)}</p>
+            <details><summary class="muted" style="font-size:.86rem">영상 지시문 (영어, 고칠 수 있음)</summary><textarea data-prompt="${i}" style="width:100%;min-height:110px;margin-top:6px">${esc(sc.prompt_en)}</textarea></details>
+            <label style="display:flex;gap:8px;align-items:center;font-size:.88rem;margin-top:6px">자막<input data-cap="${i}" value="${esc(sc.caption_ko)}" maxlength="30" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px" /></label>
+            <div class="btns" style="margin-top:8px">
+              <button class="btn btn-ghost btn-sm" data-gen="${i}" data-res="360p">시안 만들기 · 360p (~$${est("360p")})</button>
+              <button class="btn btn-ghost btn-sm" data-gen="${i}" data-res="720p">720p (~$${est("720p")})</button>
+              <button class="btn btn-primary btn-sm" data-gen="${i}" data-res="1080p">고화질 1080p (~$${est("1080p")})</button>
+            </div><p class="form-msg" id="gm-${i}"></p>
+            <div class="clips">${cs.map((c) => `<div class="clip ${wide} ${c.chosen ? "on" : ""}">
+              ${c.status === "done" ? `<video src="${esc(c.video_url)}" controls playsinline preload="metadata" crossorigin="anonymous"></video>` : `<div class="ph">${c.status === "running" ? "⏳ 만드는 중…<br />(1~5분)" : "❌ " + esc(c.error).slice(0, 80)}</div>`}
+              <div style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(c.resolution)}${c.parent_interaction_id ? " · 수정본" : ""}</span><span class="muted">$${Number(c.cost_usd).toFixed(2)}</span></div>
+              ${c.status === "done" ? `<label class="check" style="font-size:.8rem"><input type="radio" name="pick-${i}" data-pick="${c.id}" ${c.chosen ? "checked" : ""} /> 이 장면 사용</label>
+                <div style="display:flex;gap:4px;margin-top:4px"><input data-edit="${c.id}" placeholder="수정 요청 (영어 권장)" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:.78rem" /><button class="btn btn-ghost btn-sm" data-editgo="${c.id}" data-scene="${i}" data-res="${esc(c.resolution)}" style="padding:2px 8px">↻</button></div>` : ""}
+            </div>`).join("")}</div>
+          </div>`;
+        }).join("")}
+        <form class="panel form" id="asm">
+          <b>🎞 필름 완성하기</b><p class="muted" style="font-size:.86rem">장면마다 ‘이 장면 사용’을 고른 뒤, 자막·마지막 화면을 붙여 MP4로 만듭니다.</p>
+          <div class="row-2"><label>자막<select name="cap"><option value="box">자막 넣기 (반투명 상자)</option><option value="outline">자막 넣기 (테두리 글씨)</option><option value="none">자막 없이</option></select></label>
+            <label>마지막 화면 길이<select name="end"><option value="0">없음</option><option value="2.5">2.5초</option><option value="3.5" selected>3.5초</option></select></label></div>
+          <div class="row-2"><label>마지막 문구<input name="endCaption" value="${esc(p.end_caption || "")}" maxlength="40" /></label><label>버튼 문구<input name="cta" value="CK쇼핑몰에서 만나요" maxlength="24" /></label></div>
+          ${linkPicker(it)}
+          <button class="btn btn-primary" style="justify-self:start">MP4 만들기</button>
+          <div class="progress" hidden><div></div></div><p class="form-msg" id="asmm"></p><div id="asmout"></div>
+        </form>`;
+
+      // 사진 선택
+      body.querySelectorAll("#pp input").forEach((el) => (el.onchange = async () => {
+        let refs = [...(it.ref_images || [])]; const x = pool[+el.dataset.i];
+        if (el.checked) { if (refs.length >= 3) { el.checked = false; return alert("참고 사진은 3장까지예요."); } refs.push(x); } else refs = refs.filter((r) => r !== x);
+        it.ref_images = refs; el.parentElement.classList.toggle("on", el.checked);
+        await sb.from("content_items").update({ ref_images: refs }).eq("id", it.id);
+      }));
+      document.getElementById("addp").onchange = async (e) => {
+        try { const url = await CK.uploadImage(e.target.files[0]); it.ref_images = [...(it.ref_images || []), url].slice(-3); await sb.from("content_items").update({ ref_images: it.ref_images }).eq("id", it.id); filmView(it); }
+        catch (err) { alert(err.message); }
+      };
+      const savePlan = async () => { await sb.from("content_items").update({ plan: it.plan, updated_at: new Date().toISOString() }).eq("id", it.id); };
+      document.getElementById("savestyle").onclick = async () => { it.plan.style = document.getElementById("style").value; await savePlan(); alert("저장했습니다."); };
+      body.querySelectorAll("[data-prompt]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.prompt].prompt_en = el.value; savePlan(); }));
+      body.querySelectorAll("[data-cap]").forEach((el) => (el.onchange = () => { it.plan.scenes[+el.dataset.cap].caption_ko = el.value; savePlan(); }));
+      // 생성
+      async function start(scene, res, extra, m) {
+        try {
+          msg(m, "생성 요청 중…");
+          const r = await CK.fn("film-gen", { action: "start", itemId: it.id, scene, resolution: res, prompt: it.plan.scenes[scene].prompt_en, ...extra });
+          msg(m, r.clip.status === "done" ? "완성!" : "만드는 중입니다. 이 화면에서 자동으로 확인합니다.");
+          S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
+          itemView(it.id);
+        } catch (err) { msg(m, err.message, false); }
+      }
+      body.querySelectorAll("[data-gen]").forEach((bt) => (bt.onclick = () => {
+        const i = +bt.dataset.gen, res = bt.dataset.res;
+        if (!confirm(`장면 ${i + 1}을(를) ${res}로 만들까요? 예상 비용 최대 $${est(res)}`)) return;
+        start(i, res, {}, document.getElementById("gm-" + i));
+      }));
+      body.querySelectorAll("[data-editgo]").forEach((bt) => (bt.onclick = () => {
+        const ins = body.querySelector(`[data-edit="${bt.dataset.editgo}"]`).value.trim();
+        if (!ins) return alert("수정 요청을 적어 주세요. 예: Make the light warmer and slow the camera down.");
+        if (!confirm(`이 장면을 수정해 새로 만들까요? 예상 비용 최대 $${est(bt.dataset.res)}`)) return;
+        start(+bt.dataset.scene, bt.dataset.res, { parentClipId: bt.dataset.editgo, instruction: ins }, document.getElementById("gm-" + bt.dataset.scene));
+      }));
+      body.querySelectorAll("[data-pick]").forEach((el) => (el.onchange = async () => {
+        const c = clips.find((x) => x.id === el.dataset.pick);
+        await sb.from("ai_clips").update({ chosen: false }).eq("item_id", it.id).eq("scene", c.scene);
+        await sb.from("ai_clips").update({ chosen: true }).eq("id", c.id);
+        clips.forEach((x) => { if (x.scene === c.scene) x.chosen = x.id === c.id; });
+        body.querySelectorAll(`[data-scene="${c.scene}"] .clip`).forEach((d) => d.classList.toggle("on", !!d.querySelector(`[data-pick="${c.id}"]`)));
+      }));
+      // 진행 중이면 자동 확인
+      const running = (clips || []).filter((c) => c.status === "running");
+      if (running.length) pollTimer = setTimeout(async () => {
+        for (const c of running) { try { await CK.fn("film-gen", { action: "poll", clipId: c.id }); } catch (e) { /* 다음에 */ } }
+        if (q().get("item") === it.id) itemView(it.id);
+      }, 10000);
+      // 완성
+      document.getElementById("asm").onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), m = document.getElementById("asmm"), bar = f.querySelector(".progress"), btn = f.querySelector("button.btn-primary");
+        const picked = (it.plan.scenes || []).map((sc, i) => ({ sc, c: (clips || []).find((x) => x.scene === i && x.chosen && x.status === "done") }));
+        const use = picked.filter((x) => x.c);
+        if (!use.length) return msg(m, "‘이 장면 사용’으로 고른 장면이 없습니다.", false);
+        if (use.length < picked.length && !confirm(`${picked.length - use.length}개 장면을 고르지 않았습니다. 고른 장면만으로 만들까요?`)) return;
+        btn.disabled = true; bar.hidden = false;
+        try {
+          const code = await ensureLink(v, it);
+          const brand = await brandData(it, v, code);
+          const segs = use.map(({ sc, c }) => ({ kind: "video", src: c.video_url, captions: v.cap !== "none" && sc.caption_ko ? [{ t0: 0.4, t1: 4.2, text: sc.caption_ko }] : [] }));
+          if (+v.end) segs.push({ kind: "endcard", seconds: +v.end });
+          const out = await CKCompose.render(segs, brand, { format: it.aspect, captionStyle: v.cap === "none" ? "box" : v.cap, endCaption: v.endCaption, onProgress: (pp, t) => { bar.firstElementChild.style.width = Math.round(pp * 100) + "%"; m.className = "form-msg"; m.textContent = t; } });
+          const box = resultBox(out, async () => {
+            const sm = document.getElementById("svm"); msg(sm, "저장 중…");
+            try {
+              const cp = CKVideo.copyText(brand && selectedFor(it).selected, brandName(it.brand_slug), code ? "https://" + linkUrl(code) : site);
+              await saveVideo(it, out, { title: it.title || cp.title, description: cp.description, hashtags: cp.hashtags + " #AI영상", is_ai: true, _link: code || null });
+              location.href = "admin.html?tab=videos&saved=1";
+            } catch (err) { msg(sm, err.message, false); }
+          });
+          document.getElementById("asmout").innerHTML = box.html; box.bind(); m.textContent = "";
+        } catch (err) { msg(m, err.message, false); }
+        btn.disabled = false; bar.hidden = true;
+      };
+    }
+
+    /* ----- 실사 숏폼 ----- */
+    function realView(it) {
+      const body = document.getElementById("body"), d = it.plan || {};
+      let file = null, fileUrl = "", dur = 0;
+      body.innerHTML = `
+        <div class="panel" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="font-size:1.2rem">${esc(d.title)}</h2><span class="kind real">${esc(d.format)} · 약 ${d.duration_sec}초</span></div>
+          <p style="margin:8px 0"><b>🎬 첫 장면(훅):</b> ${esc(d.hook)}</p>
+          <table class="script"><tr><th style="width:34px">#</th><th>화면</th><th>행동</th><th>대사 · 자막</th></tr>
+            ${(d.scenes || []).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.shot)}</td><td>${esc(s.action)}</td><td><b>${esc(s.line)}</b></td></tr>`).join("")}</table>
+          <div class="row-2" style="margin-top:12px;font-size:.9rem"><p><b>출연</b> ${esc(d.cast)}<br /><b>준비물</b> ${esc((d.props || []).join(", "))}</p><p><b>촬영 팁</b> ${esc(d.tips)}</p></div>
+          <p style="font-size:.9rem;margin-top:8px"><b>캡션</b> ${esc(d.caption)}<br /><span class="muted">${esc((d.hashtags || []).join(" "))}</span></p>
+          ${d.warnings?.length ? `<div class="warn">⚠ ${d.warnings.map((w) => `“${esc(w.match)}” ${esc(w.why)}`).join("<br />")}</div>` : ""}
+          <p class="muted" style="font-size:.84rem;margin-top:6px">세로(9:16)로 찍고, 음악은 올릴 때 앱의 음원을 붙이세요. 대본은 그대로 하지 않아도 됩니다 — 재미있는 애드리브 환영!</p>
+        </div>
+        <form class="panel form" id="ed">
+          <b>✂ 촬영본 편집</b>
+          <label class="btn btn-ghost btn-sm" style="justify-self:start">📱 촬영한 영상 고르기<input type="file" id="vf" accept="video/*" hidden /></label>
+          <div id="vpre"></div>
+          <div id="edrest" hidden>
+            <div class="row-2"><label>앞부분 자르기(초)<input name="t0" type="number" step="0.1" min="0" value="0" /></label><label>끝 지점(초)<input name="t1" type="number" step="0.1" min="0" /></label></div>
+            <b style="font-size:.92rem">자막 <span class="muted" style="font-weight:400">(시작초 · 끝초 · 문구 — 대본 대사로 미리 채웠어요)</span></b>
+            <div class="caps" id="caps"></div><button type="button" class="btn btn-ghost btn-sm" id="addcap" style="justify-self:start">+ 자막 추가</button>
+            <div class="row-2"><label>자막 모양<select name="cap"><option value="outline">테두리 글씨 (숏폼 스타일)</option><option value="box">반투명 상자</option><option value="big">크게</option><option value="brand">브랜드 컬러</option></select></label>
+              <label>마지막 화면<select name="end"><option value="0">없음</option><option value="2.5" selected>2.5초</option><option value="3.5">3.5초</option></select></label></div>
+            <label class="check"><input type="checkbox" name="corner" checked /> 오른쪽 위에 작은 브랜드 로고</label>
+            <div class="row-2"><label>마지막 문구<input name="endCaption" value="" placeholder="비우면 슬로건" maxlength="40" /></label><label>버튼 문구<input name="cta" value="CK쇼핑몰에서 만나요" maxlength="24" /></label></div>
+            ${linkPicker(it)}
+            <button class="btn btn-primary" style="justify-self:start">MP4 만들기</button>
+            <div class="progress" hidden><div></div></div><p class="form-msg" id="edm"></p><div id="edout"></div>
+          </div>
+        </form>`;
+      const capRow = (c = { t0: 0, t1: 2, text: "" }) => `<div class="row"><input type="number" step="0.1" value="${c.t0}" data-k="t0" /><input type="number" step="0.1" value="${c.t1}" data-k="t1" /><input value="${esc(c.text)}" data-k="text" maxlength="60" /><button type="button" class="btn btn-ghost btn-sm" data-rm style="padding:2px 6px">✕</button></div>`;
+      const bindCaps = () => body.querySelectorAll("[data-rm]").forEach((x) => (x.onclick = () => x.parentElement.remove()));
+      document.getElementById("vf").onchange = (e) => {
+        file = e.target.files[0]; if (!file) return;
+        if (file.size > 300 * 1048576) return alert("300MB 이하 영상을 골라 주세요.");
+        fileUrl = URL.createObjectURL(file);
+        document.getElementById("vpre").innerHTML = `<div class="stage"><video id="pv" src="${fileUrl}" controls playsinline></video></div>`;
+        document.getElementById("pv").onloadedmetadata = (ev) => {
+          dur = ev.target.duration; document.getElementById("edrest").hidden = false;
+          document.querySelector('#ed [name=t1]').value = dur.toFixed(1);
+          const caps = CKCompose.spreadCaptions((d.scenes || []).map((s) => s.line), dur);
+          document.getElementById("caps").innerHTML = caps.map(capRow).join(""); bindCaps();
+        };
+      };
+      document.getElementById("addcap").onclick = () => { document.getElementById("caps").insertAdjacentHTML("beforeend", capRow({ t0: 0, t1: 2, text: "" })); bindCaps(); };
+      document.getElementById("ed").onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), m = document.getElementById("edm"), bar = f.querySelector(".progress"), btn = f.querySelector("button.btn-primary");
+        if (!file) return msg(m, "촬영한 영상을 먼저 골라 주세요.", false);
+        const t0 = Math.max(0, +v.t0 || 0), t1 = Math.min(dur, +v.t1 || dur);
+        if (t1 - t0 < 1) return msg(m, "자르기 구간을 확인해 주세요.", false);
+        const caps = [...document.querySelectorAll("#caps .row")].map((r) => ({ t0: +r.querySelector('[data-k=t0]').value - t0, t1: +r.querySelector('[data-k=t1]').value - t0, text: r.querySelector('[data-k=text]').value.trim() })).filter((c) => c.text && c.t1 > c.t0);
+        btn.disabled = true; bar.hidden = false;
+        try {
+          const code = await ensureLink(v, it);
+          const brand = await brandData(it, v, code);
+          const segs = [{ kind: "video", src: fileUrl, trim: [t0, t1], captions: caps }];
+          if (+v.end) segs.push({ kind: "endcard", seconds: +v.end });
+          const out = await CKCompose.render(segs, brand, { format: "9:16", captionStyle: v.cap, cornerLogo: !!v.corner, endCaption: v.endCaption, fade: false, onProgress: (pp, t) => { bar.firstElementChild.style.width = Math.round(pp * 100) + "%"; m.className = "form-msg"; m.textContent = t; } });
+          const box = resultBox(out, async () => {
+            const sm = document.getElementById("svm"); msg(sm, "저장 중…");
+            try {
+              const desc = [d.caption, code ? `👉 https://${linkUrl(code)}` : ""].filter(Boolean).join("\n\n");
+              await saveVideo(it, out, { title: it.title, description: desc, hashtags: (d.hashtags || []).join(" "), is_ai: false, _link: code || null });
+              location.href = "admin.html?tab=videos&saved=1";
+            } catch (err) { msg(sm, err.message, false); }
+          });
+          document.getElementById("edout").innerHTML = box.html; box.bind(); m.textContent = "";
+        } catch (err) { msg(m, err.message, false); }
+        btn.disabled = false; bar.hidden = true;
+      };
+    }
+
+    /* ---------- 달력 ---------- */
+    function tCalendar() {
+      const p = q(), base = p.get("m") ? new Date(p.get("m") + "-01T00:00:00") : new Date();
+      const y = base.getFullYear(), mo = base.getMonth(), first = new Date(y, mo, 1), start = new Date(y, mo, 1 - first.getDay());
+      const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const today = key(new Date()), mstr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const days = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+      const unplanned = S.items.filter((x) => !x.planned_date && x.status !== "posted");
+      shell("calendar", `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><button class="btn btn-ghost btn-sm" data-m="${mstr(new Date(y, mo - 1, 1))}">← 이전 달</button><b>${y}년 ${mo + 1}월</b><button class="btn btn-ghost btn-sm" data-m="${mstr(new Date(y, mo + 1, 1))}">다음 달 →</button></div>
+        <div class="cal">${["일", "월", "화", "수", "목", "금", "토"].map((w) => `<div class="muted" style="text-align:center;font-size:.8rem">${w}</div>`).join("")}
+          ${days.map((d) => `<div class="d ${d.getMonth() !== mo ? "out" : ""} ${key(d) === today ? "today" : ""}"><b>${d.getDate()}</b>${S.items.filter((x) => x.planned_date === key(d)).map((x) => `<button class="ev ${x.kind}" data-item="${x.id}" title="${esc(x.title)}">${x.status === "posted" ? "✅ " : ""}${esc(x.title)}</button>`).join("")}</div>`).join("")}</div>
+        <h3 style="margin:18px 0 8px">날짜 미정 (${unplanned.length})</h3>
+        ${unplanned.length ? `<div class="items">${unplanned.map(itemCard).join("")}</div>` : `<p class="muted">모든 콘텐츠에 날짜가 정해져 있습니다.</p>`}
+        <p class="muted" style="font-size:.85rem;margin-top:10px">콘텐츠를 열어 ‘업로드 예정일’을 정하면 달력에 표시됩니다. 꾸준함이 가장 중요해요 — 주 2~3회를 목표로 해 보세요.</p>`);
+      root.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => go("tab=calendar&m=" + b.dataset.m)));
+      root.querySelectorAll("[data-item]").forEach((b) => (b.onclick = () => go("item=" + b.dataset.item)));
+    }
+
+    /* ---------- 링크 · 성과 ---------- */
+    function tLinks() {
+      const tot = S.links.reduce((a, l) => ({ c: a.c + l.clicks, o: a.o + Number(l.orders), r: a.r + Number(l.revenue) }), { c: 0, o: 0, r: 0 });
+      shell("links", `
+        <div class="row-2" style="gap:12px;margin-bottom:14px">
+          <div class="panel"><p class="muted">전체 클릭</p><h2>${tot.c.toLocaleString()}</h2></div>
+          <div class="panel"><p class="muted">링크로 들어온 주문 · 매출</p><h2>${tot.o}건 · ${won(tot.r)}</h2></div>
+        </div>
+        <form class="panel form" id="lf" style="margin-bottom:14px"><b>새 추적 링크</b>
+          <div class="row-2"><label>코드 (영문 소문자·숫자·-)<input name="code" required pattern="[a-z0-9][a-z0-9-]{1,39}" placeholder="lumi-tiktok-01" /></label>
+            <label>이름<input name="label" placeholder="루미 틱톡 1편" maxlength="40" /></label></div>
+          <label>열릴 페이지<select name="target"><option value="/brand-launch.html">브랜드 런칭</option><option value="/shop.html">CK쇼핑몰</option>${S.brands.map((b) => `<option value="/brand.html?b=${encodeURIComponent(b.slug)}">브랜드: ${esc(b.name)}</option>`).join("")}</select></label>
+          <button class="btn btn-primary btn-sm" style="justify-self:start">만들기</button><p class="form-msg" id="lfm"></p></form>
+        <div class="panel" style="overflow-x:auto"><table class="script"><tr><th>링크</th><th>이름</th><th>클릭</th><th>주문</th><th>매출</th><th>전환율</th><th></th></tr>
+          ${S.links.map((l) => `<tr><td><code>${esc(linkUrl(l.code))}</code></td><td>${esc(l.label)}</td><td>${l.clicks}</td><td>${l.orders}</td><td>${won(Number(l.revenue))}</td><td>${l.clicks ? ((Number(l.orders) / l.clicks) * 100).toFixed(1) + "%" : "-"}</td>
+            <td><button class="btn btn-ghost btn-sm" data-copy="${esc(l.code)}">복사</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">아직 링크가 없습니다.</td></tr>`}</table></div>
+        <p class="muted" style="font-size:.85rem;margin-top:8px">링크를 연 방문자가 30일 안에 주문하면 그 링크의 주문으로 셉니다. 유튜브는 채널 프로필 링크, 틱톡·인스타그램은 프로필 링크에 넣고, 영상 마지막 화면에도 주소를 보여 주세요.</p>`);
+      root.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => { navigator.clipboard?.writeText("https://" + linkUrl(b.dataset.copy)); b.textContent = "복사됨"; }));
+      document.getElementById("lf").onsubmit = async (e) => {
+        e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
+        const { error } = await sb.from("short_links").insert({ code: v.code.trim().toLowerCase(), label: v.label.trim(), target: v.target });
+        if (error) return msg(document.getElementById("lfm"), error.message.includes("duplicate") ? "이미 있는 코드입니다." : error.message, false);
+        await load(); tLinks();
+      };
+    }
+
+    /* ---------- 설정 ---------- */
+    async function tSettings() {
+      const { data } = await sb.from("app_settings").select("value").eq("key", "ai_video").maybeSingle();
+      const v = data?.value || { monthly_cap_usd: 30, est_seconds: 10, rates: {} };
+      shell("settings", `
+        <form class="panel form" id="sf"><b>AI 영상 예산</b>
+          <label>월 예산 상한 (달러) <span class="muted" style="font-weight:400">— 넘으면 생성이 자동으로 멈춥니다</span><input name="cap" type="number" min="0" step="1" value="${v.monthly_cap_usd}" /></label>
+          <label>장면 1개 예상 길이(초)<input name="sec" type="number" min="3" max="10" value="${v.est_seconds}" /></label>
+          <b style="font-size:.92rem;margin-top:6px">초당 단가 추정 (달러) <span class="muted" style="font-weight:400">— 구글 요금표가 바뀌면 고쳐 주세요</span></b>
+          <div class="row-2">${["360p", "720p", "1080p", "4k"].map((r) => `<label>${r}<input name="r_${r}" type="number" min="0" step="0.01" value="${v.rates?.[r] ?? ""}" /></label>`).join("")}</div>
+          <p class="muted" style="font-size:.84rem">비용은 장면 하나를 최대 길이로 만든다고 보고 미리 잡아 둡니다(실패한 생성은 0원 처리). 실제 청구액은 Google AI Studio의 사용량·결제 화면에서 확인하세요.</p>
+          <button class="btn btn-primary btn-sm" style="justify-self:start">저장</button><p class="form-msg" id="sfm"></p></form>`);
+      document.getElementById("sf").onsubmit = async (e) => {
+        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+        const value = { monthly_cap_usd: Math.max(0, +f.cap || 0), est_seconds: Math.min(10, Math.max(3, +f.sec || 10)), rates: Object.fromEntries(["360p", "720p", "1080p", "4k"].map((r) => [r, Math.max(0, +f["r_" + r] || 0)])) };
+        const { error } = await sb.from("app_settings").upsert({ key: "ai_video", value, updated_at: new Date().toISOString() });
+        if (error) return msg(document.getElementById("sfm"), error.message, false);
+        S.usage = await CK.fn("film-gen", { action: "usage" }).catch(() => S.usage);
+        msg(document.getElementById("sfm"), "저장했습니다.");
+      };
+    }
+
+    await load();
+    route();
+  })();
+  </script>
+</body>
+</html>

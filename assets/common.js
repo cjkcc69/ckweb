@@ -128,6 +128,10 @@
     }));
   }
   function removeFromCart(key) { saveCart(getCart().filter((i) => keyOf(i) !== key)); }
+  // 추적 링크(go/?코드)로 들어온 방문 기록 — 30일 동안 주문에 연결
+  function getRef() {
+    try { const r = JSON.parse(localStorage.getItem("ck_ref") || "null"); return r && Date.now() - r.at < 30 * 864e5 ? r.code : null; } catch (e) { return null; }
+  }
   function clearCart() { saveCart([]); }
   function cartDetail() {
     const lines = getCart()
@@ -288,7 +292,7 @@
   window.CK = {
     won, esc, digits, phoneFmt, priceOf, findProduct, optionText, displayName, keyOf, STATUS, dateFmt,
     sb, configured, getUser, fn, loadProducts,
-    getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount,
+    getCart, addToCart, setQty, removeFromCart, clearCart, cartDetail, updateCartCount, getRef,
     sendForm, orderHtml, fromRow, setupNotice, updateAuthLink,
     SELLER_STATUS, SUB_STATUS, isAdmin, getSeller, uploadImage,
   };

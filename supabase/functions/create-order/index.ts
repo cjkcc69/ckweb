@@ -114,6 +114,14 @@ Deno.serve(async (req) => {
     const first = String(lines[0].name) + (lines[0].option ? ` ${lines[0].option}` : "");
     const orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건` : first).slice(0, 100);
 
+    // 추적 링크(ckapplication.com/go/?코드)로 들어온 주문이면 코드 기록
+    let ref: string | null = null;
+    const refCode = String(body.ref ?? "").toLowerCase();
+    if (/^[a-z0-9][a-z0-9-]{1,39}$/.test(refCode)) {
+      const { data: link } = await admin.from("short_links").select("code").eq("code", refCode).maybeSingle();
+      ref = link?.code ?? null;
+    }
+
     let orderNo = "";
     for (let tries = 0; tries < 3; tries++) {
       orderNo = makeOrderNo();
@@ -122,7 +130,7 @@ Deno.serve(async (req) => {
         subtotal, shipping_fee, total,
         orderer_name: orderer.name, orderer_phone: orderer.phone, orderer_email: orderer.email,
         receiver_name: ship.receiver, receiver_phone: ship.phone, zipcode: ship.zipcode,
-        address: ship.address, memo: ship.memo,
+        address: ship.address, memo: ship.memo, ref,
       });
       if (!error) break;
       if (error.code !== "23505" || tries === 2) throw error; // 23505 = 주문번호 중복 → 다시 생성

@@ -110,7 +110,7 @@ async function publishYoutube(admin: any, f: typeof fetch, v: any, o: any) {
   const tags = String(v.hashtags || "").split(/\s+/).map((t: string) => t.replace(/^#/, "")).filter(Boolean).slice(0, 15);
   const meta = {
     snippet: { title: String(o.title || v.title).slice(0, 100), description: `${o.description ?? v.description}\n\n${v.hashtags}`.slice(0, 5000), tags, categoryId: "22" },
-    status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: false },
+    status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: !!(o.aiGenerated ?? v.is_ai) },
   };
   const boundary = "ckvideo" + crypto.randomUUID().replace(/-/g, "");
   const enc = new TextEncoder();
@@ -150,7 +150,7 @@ async function publishTiktok(admin: any, f: typeof fetch, v: any, o: any) {
       post_info: {
         title: String(o.title ?? `${v.title} ${v.hashtags}`).slice(0, 2200), privacy_level: o.privacy,
         disable_comment: !o.allowComment || !!creator.comment_disabled, disable_duet: !o.allowDuet || !!creator.duet_disabled, disable_stitch: !o.allowStitch || !!creator.stitch_disabled,
-        brand_organic_toggle: !!o.yourBrand, brand_content_toggle: !!o.brandContent, video_cover_timestamp_ms: 1000,
+        brand_organic_toggle: !!o.yourBrand, brand_content_toggle: !!o.brandContent, video_cover_timestamp_ms: 1000, is_aigc: !!(o.aiGenerated ?? v.is_ai),
       },
       source_info: { source: "FILE_UPLOAD", video_size: buf.length, chunk_size: buf.length, total_chunk_count: 1 },
     }),

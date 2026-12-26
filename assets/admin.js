@@ -225,7 +225,7 @@
     el.innerHTML = `${note}
       <div class="panel" style="margin-bottom:16px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center">
         <div><b>홍보 영상</b><p class="muted" style="font-size:.9rem">브랜드 CI로 쇼츠·틱톡 영상을 만들고, 유튜브·틱톡 링크를 연결해 브랜드 런칭 페이지 ‘브랜드 영상’에 보여 줍니다.</p></div>
-        <span class="btns"><a class="btn btn-primary btn-sm" href="video-studio.html">🎬 새 영상 만들기</a><button class="btn btn-ghost btn-sm" id="addlink">+ 링크로만 추가</button></span>
+        <span class="btns"><a class="btn btn-primary btn-sm" href="content-studio.html">🎞 콘텐츠 스튜디오 (AI 필름 · 실사)</a><a class="btn btn-ghost btn-sm" href="video-studio.html">🎬 브랜드 소개 영상</a><button class="btn btn-ghost btn-sm" id="addlink">+ 링크로만 추가</button></span>
       </div>
       <div class="panel" id="soc" style="margin-bottom:16px"><p class="muted">계정 연결 상태 확인 중…</p></div>
       <div id="vlist">${S.videos.length ? S.videos.map(videoRow).join("") : `<div class="panel empty">아직 영상이 없습니다.</div>`}</div>`;
@@ -329,6 +329,7 @@
       dlg.innerHTML = `<form method="dialog" class="form"><h3>유튜브에 올리기 · ${esc(SOC.youtube.name)}</h3>${preview}
         <label>제목<input name="title" value="${esc(v.title)}" maxlength="100" required /></label>
         <label>설명<textarea name="description">${esc(v.description)}</textarea></label>
+        <label class="check"><input type="checkbox" name="aiGenerated" ${v.is_ai ? "checked" : ""} /> AI로 만든(합성) 영상이라고 표시</label>
         <label>공개 범위<select name="privacy"><option value="private">비공개</option><option value="unlisted">일부 공개 (링크가 있는 사람만)</option><option value="public">공개</option></select></label>
         <p class="muted" style="font-size:.84rem">앱 심사 전에는 어떤 범위를 골라도 유튜브가 비공개로 잠급니다.</p>
         <div class="btns" style="justify-content:flex-end"><button value="cancel" class="btn btn-ghost btn-sm">취소</button><button type="button" id="go" class="btn btn-primary btn-sm">업로드</button></div><p class="form-msg" id="dm"></p></form>`;
@@ -351,6 +352,7 @@
         <label>캡션 (제목 · 해시태그)<textarea name="title" maxlength="2200">${esc(`${v.title}
 ${v.hashtags}`)}</textarea></label>
         <label>공개 범위<select name="privacy" required><option value="" selected disabled>선택해 주세요</option>${(creator.privacy_level_options || []).map((o) => `<option value="${o}">${PL[o] || o}</option>`).join("")}</select></label>
+        <label class="check"><input type="checkbox" name="aiGenerated" ${v.is_ai ? "checked" : ""} /> AI 생성 콘텐츠로 표시</label>
         <div style="display:flex;gap:16px;flex-wrap:wrap">${tog("allowComment", "댓글 허용", creator.comment_disabled)}${tog("allowDuet", "듀엣 허용", creator.duet_disabled)}${tog("allowStitch", "이어찍기 허용", creator.stitch_disabled)}</div>
         <div class="panel" style="padding:12px;background:var(--bg-soft)">
           <label class="check"><input type="checkbox" name="commercial" /> 상업 콘텐츠 표시 <span class="muted" style="font-size:.82rem">(브랜드·제품 홍보 영상이면 켜 주세요)</span></label>
@@ -382,8 +384,8 @@ ${v.hashtags}`)}</textarea></label>
     dlg.querySelector("#go").onclick = async () => {
       const f = dlg.querySelector("form"), d = Object.fromEntries(new FormData(f)), m = dlg.querySelector("#dm"), go = dlg.querySelector("#go");
       go.disabled = true; m.className = "form-msg"; m.textContent = "업로드 중… (창을 닫지 마세요)";
-      const options = provider === "youtube" ? { title: d.title, description: d.description, privacy: d.privacy }
-        : { title: d.title, privacy: d.privacy, allowComment: !!d.allowComment, allowDuet: !!d.allowDuet, allowStitch: !!d.allowStitch, yourBrand: !!(d.commercial && d.yourBrand), brandContent: !!(d.commercial && d.brandContent) };
+      const options = provider === "youtube" ? { title: d.title, description: d.description, privacy: d.privacy, aiGenerated: !!d.aiGenerated }
+        : { title: d.title, privacy: d.privacy, aiGenerated: !!d.aiGenerated, allowComment: !!d.allowComment, allowDuet: !!d.allowDuet, allowStitch: !!d.allowStitch, yourBrand: !!(d.commercial && d.yourBrand), brandContent: !!(d.commercial && d.brandContent) };
       try {
         const r = await CK.fn("social", { action: "publish", provider, videoId: id, options });
         m.className = "form-msg ok";

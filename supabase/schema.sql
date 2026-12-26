@@ -509,3 +509,126 @@ grant select, insert, update, delete on public.social_accounts, public.oauth_sta
 update storage.buckets set file_size_limit = 52428800,
   allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml','video/mp4','video/webm']
 where id = 'brand-media';
+
+-- =========================================================
+-- 11) 투 트랙 콘텐츠 (AI 생성 필름 + 실사 숏폼), AI 영상 예산, 추적 링크
+-- =========================================================
+alter table public.brand_videos add column if not exists is_ai boolean not null default false;
+alter table public.orders add column if not exists ref text;   -- 어떤 추적 링크로 들어와서 산 주문인지
+
+-- 관리자 설정 (AI 영상 월 예산 상한 등)
+create table if not exists public.app_settings (
+  key        text primary key,
+  value      jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.app_settings enable row level security;
+drop policy if exists "관리자 설정 관리" on public.app_settings;
+create policy "관리자 설정 관리" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
+insert into public.app_settings (key, value) values
+  ('ai_video', '{"monthly_cap_usd": 30, "est_seconds": 10, "rates": {"360p": 0.10, "720p": 0.10, "1080p": 0.20, "4k": 0.40}}')
+on conflict (key) do nothing;
+
+-- 콘텐츠 기획 (AI 필름 / 실사)
+create table if not exists public.content_items (
+  id           uuid primary key default gen_random_uuid(),
+  kind         text not null check (kind in ('ai_film', 'real')),
+  brand_slug   text references public.brands (slug) on delete set null,
+  ci_id        uuid references public.brand_ci (id) on delete set null,
+  title        text not null default '',
+  plan         jsonb not null default '{}'::jsonb,   -- AI가 만든 콘셉트·대본 (고쳐 쓸 수 있음)
+  aspect       text not null default '9:16' check (aspect in ('9:16', '16:9')),
+  status       text not null default 'idea' check (status in ('idea', 'producing', 'edited', 'scheduled', 'posted')),
+  planned_date date,
+  ref_images   jsonb not null default '[]'::jsonb,   -- AI 필름에 참고할 제품 사진 주소
+  video_id     uuid references public.brand_videos (id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists content_items_date_idx on public.content_items (planned_date, created_at desc);
+alter table public.content_items enable row level security;
+drop policy if exists "관리자 콘텐츠 관리" on public.content_items;
+create policy "관리자 콘텐츠 관리" on public.content_items for all using (public.is_admin()) with check (public.is_admin());
+
+-- AI로 만든 장면 영상 (생성·비용 기록은 서버 함수만)
+create table if not exists public.ai_clips (
+  id                    uuid primary key default gen_random_uuid(),
+  item_id               uuid not null references public.content_items (id) on delete cascade,
+  scene                 integer not null default 0,
+  prompt                text not null default '',
+  resolution            text not null default '720p',
+  status                text not null default 'running' check (status in ('running', 'done', 'failed')),
+  interaction_id        text not null default '',
+  parent_interaction_id text not null default '',
+  error                 text not null default '',
+  video_url             text not null default '',
+  cost_usd              numeric not null default 0,
+  chosen                boolean not null default false,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now()
+);
+create index if not exists ai_clips_item_idx on public.ai_clips (item_id, scene, created_at);
+create index if not exists ai_clips_month_idx on public.ai_clips (created_at);
+alter table public.ai_clips enable row level security;
+drop policy if exists "관리자 장면 조회" on public.ai_clips;
+drop policy if exists "관리자 장면 선택" on public.ai_clips;
+drop policy if exists "관리자 장면 삭제" on public.ai_clips;
+create policy "관리자 장면 조회" on public.ai_clips for select using (public.is_admin());
+create policy "관리자 장면 선택" on public.ai_clips for update using (public.is_admin()) with check (public.is_admin());
+create policy "관리자 장면 삭제" on public.ai_clips for delete using (public.is_admin());
+-- 관리자도 사이트에서는 '선택' 표시만 바꿀 수 있음 (비용·상태는 서버만)
+create or replace function public.protect_clip_fields()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.item_id := old.item_id; new.scene := old.scene; new.prompt := old.prompt; new.resolution := old.resolution;
+    new.status := old.status; new.interaction_id := old.interaction_id; new.parent_interaction_id := old.parent_interaction_id;
+    new.error := old.error; new.video_url := old.video_url; new.cost_usd := old.cost_usd; new.created_at := old.created_at;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists ai_clips_protect on public.ai_clips;
+create trigger ai_clips_protect before update on public.ai_clips for each row execute function public.protect_clip_fields();
+revoke execute on function public.protect_clip_fields() from public, anon, authenticated;
+
+-- 추적 링크 (ckapplication.com/go/?코드)
+create table if not exists public.short_links (
+  code       text primary key check (code ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
+  target     text not null default '/brand-launch.html',
+  label      text not null default '',
+  item_id    uuid references public.content_items (id) on delete set null,
+  video_id   uuid references public.brand_videos (id) on delete set null,
+  clicks     integer not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.short_links enable row level security;
+drop policy if exists "관리자 링크 관리" on public.short_links;
+create policy "관리자 링크 관리" on public.short_links for all using (public.is_admin()) with check (public.is_admin());
+
+-- 방문자가 링크를 열면: 클릭 수 +1, 이동할 주소 돌려줌 (사이트 안 주소만)
+create or replace function public.go_link(p_code text)
+returns text language sql security definer set search_path = public as $$
+  update public.short_links set clicks = clicks + 1 where code = lower(p_code)
+  returning case when target ~ '^/[^/]' then target else '/brand-launch.html' end;
+$$;
+revoke execute on function public.go_link(text) from public;
+grant execute on function public.go_link(text) to anon, authenticated;
+
+-- 링크별 성과 (관리자 전용): 클릭, 주문 수, 결제 매출
+create or replace function public.link_stats()
+returns table (code text, label text, target text, clicks integer, orders bigint, revenue bigint, created_at timestamptz)
+language sql security definer set search_path = public as $$
+  select l.code, l.label, l.target, l.clicks,
+         count(o.id) filter (where o.status in ('paid','shipped','delivered')),
+         coalesce(sum(o.total) filter (where o.status in ('paid','shipped','delivered')), 0)::bigint,
+         l.created_at
+  from public.short_links l left join public.orders o on o.ref = l.code
+  where public.is_admin()
+  group by l.code order by l.created_at desc;
+$$;
+revoke execute on function public.link_stats() from public, anon;
+grant execute on function public.link_stats() to authenticated;
+
+grant select, insert, update, delete on public.app_settings, public.content_items, public.ai_clips, public.short_links to authenticated;
+grant select, insert, update, delete on public.app_settings, public.content_items, public.ai_clips, public.short_links to service_role;

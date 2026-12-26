@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;color:#6b7383}</style>
+</head>
+<body>
+  <p>이동 중…</p>
+  <script src="/assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  // 추적 링크: ckapplication.com/go/?코드  → 클릭 기록 + 30일 동안 주문에 연결 → 해당 페이지로 이동
+  (async function () {
+    const q = location.search.slice(1);
+    const code = (new URLSearchParams(q).get("c") || q.split("&")[0] || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+    let target = "/brand-launch.html";
+    try {
+      const S = window.SITE || {};
+      if (code && S.supabaseUrl && S.supabaseAnonKey && window.supabase) {
+        const sb = window.supabase.createClient(S.supabaseUrl, S.supabaseAnonKey, { auth: { persistSession: false } });
+        const { data } = await sb.rpc("go_link", { p_code: code });
+        if (typeof data === "string" && /^\/[^/]/.test(data)) {
+          target = data;
+          localStorage.setItem("ck_ref", JSON.stringify({ code, at: Date.now() }));
+        }
+      }
+    } catch (e) { /* 실패해도 이동 */ }
+    location.replace(target);
+  })();
+  </script>
+</body>
+</html>
