@@ -332,9 +332,9 @@ end $$;
 revoke execute on function public.admin_settlement(date, date) from public, anon;
 grant execute on function public.admin_settlement(date, date) to authenticated;
 
--- 사진 저장소 (공개 버킷, 5MB 이하 이미지) ------------------
+-- 사진·영상 저장소 (공개 버킷, 파일당 50MB 이하 — 사진은 사이트에서 줄여서 올림) ------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('brand-media', 'brand-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml'])
+values ('brand-media', 'brand-media', true, 52428800, array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml','video/mp4','video/webm'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists "brand-media 업로드" on storage.objects;
 drop policy if exists "brand-media 삭제" on storage.objects;
@@ -445,4 +445,67 @@ grant select, insert, update, delete on public.brand_ci to authenticated;
 
 -- 확정한 로고(SVG)를 브랜드 페이지에 쓰기 위해 SVG 업로드 허용
 update storage.buckets set allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml']
+where id = 'brand-media';
+
+-- =========================================================
+-- 10) 브랜드 홍보 영상 (관리자 제작 → 유튜브·틱톡 링크 → 브랜드 런칭 페이지 영상 모음)
+-- =========================================================
+create table if not exists public.brand_videos (
+  id              uuid primary key default gen_random_uuid(),
+  brand_slug      text references public.brands (slug) on delete set null,
+  ci_id           uuid references public.brand_ci (id) on delete set null,
+  title           text not null default '',
+  description     text not null default '',
+  hashtags        text not null default '',
+  format          text not null default '9:16',
+  duration_sec    numeric not null default 0,
+  video_url       text not null default '',   -- 사이트 저장소의 MP4
+  thumbnail_url   text not null default '',
+  youtube_id      text not null default '',
+  youtube_status  text not null default '',
+  tiktok_id       text not null default '',
+  tiktok_url      text not null default '',
+  tiktok_status   text not null default '',
+  tiktok_publish_id text not null default '',
+  is_published    boolean not null default false,
+  sort_order      integer not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index if not exists brand_videos_pub_idx on public.brand_videos (is_published, sort_order, created_at desc);
+alter table public.brand_videos enable row level security;
+drop policy if exists "공개 영상 조회" on public.brand_videos;
+drop policy if exists "관리자 영상 관리" on public.brand_videos;
+create policy "공개 영상 조회" on public.brand_videos for select using (is_published);
+create policy "관리자 영상 관리" on public.brand_videos for all using (public.is_admin()) with check (public.is_admin());
+grant select on public.brand_videos to anon;
+grant select, insert, update, delete on public.brand_videos to authenticated;
+
+-- 유튜브·틱톡 계정 연결 정보 (토큰) — 서버 함수(service_role)만 읽고 쓸 수 있음. 정책 없음 = 사이트에서 접근 불가
+create table if not exists public.social_accounts (
+  provider           text primary key check (provider in ('youtube', 'tiktok')),
+  access_token       text not null default '',
+  refresh_token      text not null default '',
+  expires_at         timestamptz,
+  refresh_expires_at timestamptz,
+  account_id         text not null default '',
+  account_name       text not null default '',
+  scope              text not null default '',
+  connected_by       uuid,
+  updated_at         timestamptz not null default now()
+);
+create table if not exists public.oauth_states (
+  state      text primary key,
+  provider   text not null,
+  user_id    uuid not null,
+  created_at timestamptz not null default now()
+);
+alter table public.social_accounts enable row level security;
+alter table public.oauth_states enable row level security;
+revoke all on public.social_accounts, public.oauth_states from anon, authenticated;
+grant select, insert, update, delete on public.social_accounts, public.oauth_states, public.brand_videos to service_role;
+
+-- 영상 파일(MP4) 업로드 허용, 파일당 50MB
+update storage.buckets set file_size_limit = 52428800,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml','video/mp4','video/webm']
 where id = 'brand-media';

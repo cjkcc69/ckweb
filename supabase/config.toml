@@ -19,3 +19,6 @@ verify_jwt = false
 
 [functions.brand-ai]
 verify_jwt = false
+
+[functions.social]
+verify_jwt = false

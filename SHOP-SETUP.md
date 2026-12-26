@@ -213,3 +213,34 @@ select id from auth.users where email = '관리자이메일@example.com';
 - AI가 만든 이름·로고도 **기존 상표와 겹칠 수 있습니다.** 검토 요청 전 키프리스(KIPRIS) 확인 체크가 필수이며, 확정 후 상표 출원을 안내하세요.
 - AI 결과물은 저작권 보호가 제한될 수 있습니다. 중요한 브랜드는 디자이너가 최종 로고를 다듬는 것을 권장합니다.
 - 브랜드 스토리에 사실이 아닌 효능·수상·인증이 들어가지 않았는지 확정 전에 꼭 확인하세요 (표시광고법).
+
+---
+
+# 브랜드 홍보 영상 (유튜브 · 틱톡)
+
+관리자 **영상** 탭 → **새 영상 만들기**(`video-studio.html`)에서 브랜드 CI로 15~30초 영상(MP4, 세로 9:16 · 정사각 · 가로)을 만들고,
+유튜브·틱톡에 올린 뒤 링크를 붙여 넣고 **사이트에 공개**를 켜면 **브랜드 런칭 페이지 → 브랜드 영상**에 썸네일과 함께 보입니다.
+영상에는 음악이 없습니다. 각 앱에서 올릴 때 플랫폼이 제공하는 음원을 붙이세요. (최신 크롬·엣지에서 MP4로 저장됩니다)
+
+## 반자동 (지금 바로)
+1. 영상 탭에서 **영상 받기** → 유튜브(쇼츠)·틱톡 앱에서 직접 업로드
+2. 올린 영상 주소를 **유튜브 링크 / 틱톡 링크** 칸에 붙여 넣고 저장 → **사이트에 공개** 체크
+
+## 자동 업로드 (선택 — 각 회사 앱 심사 필요)
+심사를 통과하기 전에는 유튜브는 업로드한 영상이 **비공개로 잠기고**, 틱톡은 **비공개 계정 · 나만 보기**로만 올라갑니다.
+
+**유튜브**
+1. 구글 클라우드(구글 로그인에 쓴 프로젝트) → **API 및 서비스 → 라이브러리 → YouTube Data API v3 사용**
+2. 구글 로그인용 OAuth 클라이언트의 **승인된 리디렉션 URI**에 추가:
+   `https://qsmnnwvfjrmfejknymae.supabase.co/functions/v1/social/callback/youtube`
+3. Supabase Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (구글 로그인에 넣은 값과 같음)
+4. 동의 화면(데이터 액세스)에 `youtube.upload` 범위 추가 → 관리자 영상 탭 **계정 연결**
+5. 공개 업로드가 필요하면 YouTube API Services 감사(Audit) 양식 제출
+
+**틱톡**
+1. developers.tiktok.com → 앱 만들기 → **Login Kit**, **Content Posting API(Direct Post 켜기)** 추가, 범위 `user.info.basic`, `video.publish`
+2. Redirect URI: `https://qsmnnwvfjrmfejknymae.supabase.co/functions/v1/social/callback/tiktok`
+3. Supabase Secrets: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` → 관리자 영상 탭 **계정 연결**
+4. 앱 심사 후 Content Posting API 감사 신청 (게시 화면은 틱톡 요구사항에 맞춰 만들어 두었습니다)
+
+계정 토큰은 `social_accounts` 테이블에 저장되며, 사이트(관리자 포함)에서는 읽을 수 없고 서버 함수만 사용합니다.

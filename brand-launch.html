@@ -43,6 +43,31 @@
     .brand-card .bc-body { padding: 16px 18px 18px; }
     .brand-card .bc-body p { color: var(--muted); font-size: .93rem; margin-top: 4px; }
     @media (max-width: 860px) { .brand-cards { grid-template-columns: 1fr; } }
+    .vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+    .vid { border: none; padding: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+    .vid .th { position: relative; aspect-ratio: 9/16; border-radius: 16px; overflow: hidden; background: linear-gradient(160deg, #2f5bea, #e4577e); }
+    .vid .th.wide { aspect-ratio: 16/9; }
+    .vid .th img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+    .vid:hover .th img { transform: scale(1.04); }
+    .vid .play { position: absolute; inset: 0; display: grid; place-items: center; }
+    .vid .play span { width: 56px; height: 56px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 1.3rem; padding-left: 4px; }
+    .vid .plat { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+    .vid .plat b { font-size: .7rem; padding: 3px 8px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; }
+    .vid h3 { font-size: .95rem; margin: 10px 2px 2px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .vid p { font-size: .82rem; color: var(--muted); margin: 0 2px; }
+    dialog.vplayer { border: none; padding: 0; background: transparent; max-width: 96vw; margin: auto; }
+    dialog.vplayer::backdrop { background: rgba(10,14,22,.82); }
+    .vp-box { background: #0f1420; border-radius: 18px; padding: 14px; color: #fff; width: min(440px, 92vw); }
+    .vp-box.wide { width: min(960px, 94vw); }
+    .vp-frame { aspect-ratio: 9/16; max-height: 76vh; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
+    .vp-box.wide .vp-frame { aspect-ratio: 16/9; max-height: none; }
+    .vp-frame iframe, .vp-frame video { width: 100%; height: 100%; border: 0; display: block; }
+    .vp-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    .vp-tabs button { border: 1px solid rgba(255,255,255,.25); background: none; color: #fff; padding: 6px 12px; border-radius: 99px; cursor: pointer; font: inherit; font-size: .85rem; }
+    .vp-tabs button.on { background: #fff; color: #0f1420; }
+    .vp-tabs .x { margin-left: auto; font-size: 1.2rem; border: none; }
+    .vp-links { display: flex; gap: 14px; justify-content: center; margin-top: 10px; font-size: .88rem; }
+    .vp-links a { color: #c9d4ff; }
     .cta-band { background: var(--text); color: #fff; border-radius: 20px; padding: 44px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
     .cta-band h2 { font-size: 1.6rem; margin-bottom: 6px; }
     .cta-band p { color: #c3cad8; }
@@ -113,6 +138,16 @@
           <p>새로운 일상을 만드는 브랜드를 만나 보세요.</p>
         </div>
         <div class="brand-cards" id="brand-cards"></div>
+      </div>
+    </section>
+
+    <section id="videos" style="display:none;padding-top:0">
+      <div class="container">
+        <div class="section-title">
+          <h2>브랜드 영상</h2>
+          <p>CK와 함께 런칭한 브랜드의 이야기를 영상으로 만나 보세요.</p>
+        </div>
+        <div class="vids" id="vids"></div>
       </div>
     </section>
 
@@ -207,6 +242,49 @@
           <div class="bc-body"><span class="badge">${esc(b.category || "NEW")}</span><p>${esc(b.tagline || "")}</p></div>
         </a>`).join("");
       document.getElementById("launched").style.display = "";
+    })();
+
+    // 브랜드 영상 (유튜브 · 틱톡 · 사이트 영상)
+    (async function () {
+      if (!CK.configured) return;
+      const { esc } = CK;
+      const { data: vids } = await CK.sb.from("brand_videos").select("id,title,description,brand_slug,format,video_url,thumbnail_url,youtube_id,tiktok_id,tiktok_url").eq("is_published", true).order("sort_order").order("created_at", { ascending: false }).limit(48);
+      const list = (vids || []).filter((v) => v.youtube_id || v.tiktok_id || /^https:/.test(v.video_url));
+      if (!list.length) return;
+      const slugs = [...new Set(list.map((v) => v.brand_slug).filter(Boolean))];
+      const names = {};
+      if (slugs.length) ((await CK.sb.from("brands").select("slug,name").in("slug", slugs)).data || []).forEach((b) => (names[b.slug] = b.name));
+      const okId = (s, re) => (re.test(s || "") ? s : "");
+      const thumb = (v) => (/^https:/.test(v.thumbnail_url) ? v.thumbnail_url : okId(v.youtube_id, /^[\w-]{11}$/) ? `https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg` : "");
+      document.getElementById("vids").innerHTML = list.map((v, i) => `
+        <button class="vid" data-i="${i}" type="button">
+          <div class="th ${v.format === "16:9" ? "wide" : ""}">${thumb(v) ? `<img src="${esc(thumb(v))}" alt="" loading="lazy" />` : ""}
+            <div class="plat">${v.youtube_id ? "<b>YouTube</b>" : ""}${v.tiktok_id ? "<b>TikTok</b>" : ""}</div>
+            <div class="play"><span>▶</span></div></div>
+          <h3>${esc(v.title)}</h3><p>${esc(names[v.brand_slug] || "")}</p>
+        </button>`).join("");
+      document.getElementById("videos").style.display = "";
+
+      const dlg = document.createElement("dialog"); dlg.className = "vplayer"; document.body.appendChild(dlg);
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener("close", () => (dlg.innerHTML = ""));
+      function open(v, which) {
+        const yt = okId(v.youtube_id, /^[\w-]{11}$/), tt = okId(v.tiktok_id, /^\d{8,25}$/);
+        const srcs = [yt && ["youtube", "YouTube"], tt && ["tiktok", "TikTok"], /^https:/.test(v.video_url) && !yt && !tt && ["site", "영상"]].filter(Boolean);
+        which = which || srcs[0][0];
+        const wide = v.format === "16:9" && which !== "tiktok";
+        const frame = which === "youtube" ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`
+          : which === "tiktok" ? `<iframe src="https://www.tiktok.com/player/v1/${tt}?autoplay=1&rel=0&description=0" allow="autoplay; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`
+          : `<video src="${esc(v.video_url)}" controls autoplay playsinline></video>`;
+        dlg.innerHTML = `<div class="vp-box ${wide ? "wide" : ""}">
+          <div class="vp-tabs">${srcs.length > 1 ? srcs.map(([k, l]) => `<button data-w="${k}" class="${k === which ? "on" : ""}">${l}</button>`).join("") : `<b style="font-size:.95rem">${esc(v.title)}</b>`}<button class="x" aria-label="닫기">✕</button></div>
+          <div class="vp-frame">${frame}</div>
+          <div class="vp-links">${yt ? `<a href="https://www.youtube.com/watch?v=${yt}" target="_blank" rel="noopener">유튜브에서 보기 ↗</a>` : ""}${tt ? `<a href="${esc(/^https:\/\/www\.tiktok\.com\/@[\w.-]+\/video\/\d+$/.test(v.tiktok_url || "") ? v.tiktok_url : "https://www.tiktok.com/player/v1/" + tt)}" target="_blank" rel="noopener">틱톡에서 보기 ↗</a>` : ""}</div></div>`;
+        dlg.querySelector(".x").onclick = () => dlg.close();
+        dlg.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => open(v, b.dataset.w)));
+        if (!dlg.open) dlg.showModal();
+      }
+      document.getElementById("vids").addEventListener("click", (e) => { const b = e.target.closest(".vid"); if (b) open(list[+b.dataset.i]); });
     })();
   </script>
 </body>

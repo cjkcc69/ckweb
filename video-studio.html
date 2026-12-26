@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>홍보 영상 스튜디오 | CK Application</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/partner.css" />
+  <style>
+    .vs { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; align-items: start; }
+    .vs-prev { position: sticky; top: 80px; }
+    .vs-stage { background: #0f1420; border-radius: 16px; padding: 14px; display: grid; place-items: center; }
+    .vs-stage canvas, .vs-stage video { max-width: 100%; max-height: 62vh; border-radius: 10px; display: block; background: #000; }
+    .vs-ctrl { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .vs-ctrl input[type=range] { flex: 1; }
+    .photo-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+    .photo-pick label { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid transparent; cursor: pointer; }
+    .photo-pick label.on { border-color: var(--primary); }
+    .photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-pick input { position: absolute; top: 6px; left: 6px; }
+    .progress { height: 8px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .2s; }
+    @media (max-width: 900px) { .vs { grid-template-columns: 1fr; } .vs-prev { position: static; } }
+  </style>
+</head>
+<body data-page="launch">
+  <header id="site-header"></header>
+  <main>
+    <div class="page-head" style="padding:40px 0 10px">
+      <div class="container">
+        <p class="muted" style="font-size:.9rem"><a href="admin.html?tab=videos"><u>관리자</u></a> › 홍보 영상 스튜디오</p>
+        <h1>홍보 영상 스튜디오</h1>
+        <p>브랜드 CI(로고·컬러·서체·슬로건)와 제품 사진으로 쇼츠·틱톡용 영상을 만듭니다.</p>
+      </div>
+    </div>
+    <div class="container" id="root" style="padding-bottom:80px"><p class="empty">불러오는 중…</p></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="assets/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/products-ink-mood.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/ci.js"></script>
+  <script src="assets/vendor/mp4-muxer.js"></script>
+  <script src="assets/video.js"></script>
+  <script>
+  (async function () {
+    const { esc } = CK, root = document.getElementById("root");
+    if (!CK.configured) { root.innerHTML = CK.setupNotice("홍보 영상 스튜디오"); return; }
+    const user = await CK.getUser();
+    if (!user) { location.replace("login.html?next=video-studio.html"); return; }
+    if (!(await CK.isAdmin())) { root.innerHTML = `<div class="notice">관리자만 사용할 수 있습니다.</div>`; return; }
+
+    const { data: cis } = await CK.sb.from("brand_ci").select("*").order("updated_at", { ascending: false });
+    const list = (cis || []).filter((c) => c.selected?.palette || c.selected?.logo);
+    if (!list.length) { root.innerHTML = `<div class="panel empty" style="padding:40px">영상을 만들 브랜드 CI가 없습니다. 브랜드 CI 스튜디오에서 컬러·로고를 먼저 정해 주세요.</div>`; return; }
+    const want = new URLSearchParams(location.search).get("ci");
+    let ci = list.find((c) => c.id === want) || list[0];
+    let data, renderer, playing = false, t0 = 0, tAt = 0, result = null, photoPool = [], chosen = new Set();
+
+    async function poolFor(c) {
+      const urls = [];
+      if (c.submission_id) { const { data: s } = await CK.sb.from("brand_submissions").select("photos").eq("id", c.submission_id).maybeSingle(); urls.push(...(s?.photos || [])); }
+      if (c.brand_slug) { const { data: b } = await CK.sb.from("brands").select("hero_image,gallery").eq("slug", c.brand_slug).maybeSingle(); urls.push(b?.hero_image, ...(b?.gallery || [])); }
+      return [...new Set(urls.filter((u) => /^https:\/\//.test(u || "")))];
+    }
+
+    function shell() {
+      const s = ci.selected || {}, cp = CKVideo.copyText(s, ci.brand_name, `${location.origin}/${ci.brand_slug ? "brand.html?b=" + encodeURIComponent(ci.brand_slug) : "brand-launch.html"}`);
+      root.innerHTML = `
+        <div class="vs">
+          <div>
+            <form class="panel form" id="opt">
+              <label>브랜드<select name="ci">${list.map((c) => `<option value="${c.id}" ${c.id === ci.id ? "selected" : ""}>${esc(c.selected?.name || c.brand_name || "이름 미정")} (${esc(CI.STATUS[c.status])})</option>`).join("")}</select></label>
+              <div class="row-2">
+                <label>화면 비율<select name="format"><option value="9:16">세로 9:16 (쇼츠 · 틱톡)</option><option value="1:1">정사각 1:1</option><option value="16:9">가로 16:9 (유튜브 일반)</option></select></label>
+                <label>길이<select name="duration"><option value="15">15초</option><option value="20" selected>20초</option><option value="30">30초</option></select></label>
+              </div>
+              <div><b style="font-size:.92rem">제품 사진</b> <span class="muted" style="font-size:.85rem">(최대 6장, 순서대로 나옵니다)</span>
+                <div class="photo-pick" id="pp" style="margin-top:8px"></div>
+                <label class="btn btn-ghost btn-sm" style="margin-top:8px;display:inline-flex">+ 사진 추가<input type="file" id="addp" accept="image/*" multiple hidden /></label>
+              </div>
+              <label>사진 위 문구 <span class="muted" style="font-weight:400">(한 줄에 하나, 비우면 핵심 가치·키워드 사용)</span><textarea name="captions" placeholder="예: 하루 종일 촉촉하게"></textarea></label>
+              <div class="row-2">
+                <label>마지막 버튼 문구<input name="cta" value="CK쇼핑몰에서 만나요" maxlength="24" /></label>
+                <label>마지막 주소 표시<input name="url" value="ckapplication.com" maxlength="40" /></label>
+              </div>
+            </form>
+            <div class="panel form" style="margin-top:16px">
+              <b>업로드용 제목 · 설명</b>
+              <label>제목<input id="vt" value="${esc(cp.title)}" maxlength="100" /></label>
+              <label>설명<textarea id="vd" style="min-height:120px">${esc(cp.description)}</textarea></label>
+              <label>해시태그<input id="vh" value="${esc(cp.hashtags)}" /></label>
+              <p class="muted" style="font-size:.85rem">영상에는 음악이 없습니다. 유튜브·틱톡 앱에서 올릴 때 각 플랫폼이 제공하는 음원을 붙이면 저작권 걱정이 없습니다.</p>
+            </div>
+          </div>
+          <div class="vs-prev">
+            <div class="vs-stage" id="stage"><canvas id="cv"></canvas></div>
+            <div class="vs-ctrl"><button class="btn btn-ghost btn-sm" id="play">▶ 미리보기</button><input type="range" id="seek" min="0" max="1000" value="0" /><span class="muted" id="tm" style="font-size:.85rem;width:52px">0.0s</span></div>
+            <button class="btn btn-primary" id="make" style="width:100%;margin-top:12px">🎬 MP4 영상 만들기</button>
+            <div class="progress" id="prog" hidden><div></div></div>
+            <p class="form-msg" id="msg"></p>
+            <div id="out"></div>
+          </div>
+        </div>`;
+      bind();
+    }
+
+    function renderPhotos() {
+      document.getElementById("pp").innerHTML = photoPool.length ? photoPool.map((u, i) => `<label class="${chosen.has(u) ? "on" : ""}"><input type="checkbox" data-i="${i}" ${chosen.has(u) ? "checked" : ""} /><img src="${esc(u)}" alt="" crossorigin="anonymous" /></label>`).join("") : `<p class="muted" style="font-size:.88rem">연결된 사진이 없습니다. 사진을 추가하거나, 사진 없이 컬러 장면으로 만들 수 있어요.</p>`;
+      document.querySelectorAll("#pp input").forEach((el) => (el.onchange = () => {
+        const u = photoPool[+el.dataset.i];
+        if (el.checked) { if (chosen.size >= 6) { el.checked = false; return alert("사진은 6장까지 고를 수 있어요."); } chosen.add(u); } else chosen.delete(u);
+        rebuild();
+      }));
+    }
+
+    const opts = () => Object.fromEntries(new FormData(document.getElementById("opt")));
+    let rebuildTimer;
+    async function rebuild() {
+      clearTimeout(rebuildTimer);
+      rebuildTimer = setTimeout(async () => {
+        const o = opts();
+        data = await CKVideo.prepare({ selected: ci.selected, brandName: ci.brand_name, photos: photoPool.filter((u) => chosen.has(u)),
+          captions: o.captions.split("\n").map((x) => x.trim()).filter(Boolean), cta: o.cta.trim(), url: o.url.trim() });
+        renderer = CKVideo.makeRenderer(data, o.format, +o.duration);
+        const cv = document.getElementById("cv"); cv.width = renderer.W; cv.height = renderer.H;
+        draw(tAt);
+        renderPhotos();
+      }, 250);
+    }
+    function draw(t) {
+      if (!renderer) return;
+      tAt = Math.min(t, renderer.duration);
+      renderer.draw(document.getElementById("cv").getContext("2d"), tAt);
+      document.getElementById("seek").value = Math.round((tAt / renderer.duration) * 1000);
+      document.getElementById("tm").textContent = tAt.toFixed(1) + "s";
+    }
+    function loop() {
+      if (!playing) return;
+      const t = (performance.now() - t0) / 1000;
+      if (t >= renderer.duration) { playing = false; document.getElementById("play").textContent = "▶ 미리보기"; draw(renderer.duration); return; }
+      draw(t); requestAnimationFrame(loop);
+    }
+
+    function bind() {
+      const f = document.getElementById("opt");
+      f.addEventListener("change", async (e) => {
+        if (e.target.name === "ci") { ci = list.find((c) => c.id === e.target.value); location.replace("video-studio.html?ci=" + ci.id); return; }
+        rebuild();
+      });
+      f.addEventListener("input", (e) => { if (["captions", "cta", "url"].includes(e.target.name)) rebuild(); });
+      document.getElementById("play").onclick = () => {
+        playing = !playing;
+        document.getElementById("play").textContent = playing ? "⏸ 멈춤" : "▶ 미리보기";
+        if (playing) { if (tAt >= renderer.duration - 0.05) tAt = 0; t0 = performance.now() - tAt * 1000; loop(); }
+      };
+      document.getElementById("seek").oninput = (e) => { playing = false; document.getElementById("play").textContent = "▶ 미리보기"; draw((e.target.value / 1000) * renderer.duration); };
+      document.getElementById("addp").onchange = async (e) => {
+        const m = document.getElementById("msg"); m.className = "form-msg"; m.textContent = "사진 올리는 중…";
+        try {
+          for (const file of [...e.target.files].slice(0, 6)) { const u = await CK.uploadImage(file); photoPool.push(u); if (chosen.size < 6) chosen.add(u); }
+          m.textContent = ""; rebuild();
+        } catch (err) { m.className = "form-msg err"; m.textContent = err.message; }
+      };
+      document.getElementById("make").onclick = make;
+    }
+
+    async function make() {
+      const btn = document.getElementById("make"), m = document.getElementById("msg"), prog = document.getElementById("prog");
+      playing = false; btn.disabled = true; prog.hidden = false; m.className = "form-msg"; m.textContent = "영상을 만드는 중입니다… 이 탭을 닫지 마세요.";
+      try {
+        const out = await CKVideo.encode(renderer, (p) => (prog.firstElementChild.style.width = Math.round(p * 100) + "%"));
+        const thumb = await CKVideo.thumbnail(renderer);
+        result = { ...out, thumb, format: opts().format, duration: renderer.duration };
+        const vurl = URL.createObjectURL(out.blob);
+        document.getElementById("stage").innerHTML = `<video src="${vurl}" controls playsinline loop></video>`;
+        const mb = (out.blob.size / 1048576).toFixed(1);
+        document.getElementById("out").innerHTML = `
+          <p class="form-msg ok">완성! ${out.ext.toUpperCase()} · ${mb}MB · ${renderer.W}×${renderer.H}${out.ext !== "mp4" ? " (이 브라우저는 WebM으로 저장했어요. 크롬·엣지 최신 버전에서는 MP4로 저장됩니다)" : ""}</p>
+          <div class="btns" style="margin-top:6px">
+            <button class="btn btn-ghost btn-sm" id="dlv">영상 받기</button><button class="btn btn-ghost btn-sm" id="dlt">썸네일 받기</button>
+            <button class="btn btn-ghost btn-sm" id="again">다시 편집</button>
+          </div>
+          <button class="btn btn-accent" id="save" style="width:100%;margin-top:10px">영상 모음에 저장</button>
+          <p class="muted" style="font-size:.85rem;margin-top:8px">저장하면 관리자 ‘영상’ 탭에서 유튜브·틱톡 링크를 넣거나 자동 업로드하고, 브랜드 런칭 페이지에 공개할 수 있습니다.</p>`;
+        const base = CI.fileBase(ci.selected, ci) + "-" + result.format.replace(":", "x");
+        document.getElementById("dlv").onclick = () => CI.download(out.blob, `${base}.${out.ext}`);
+        document.getElementById("dlt").onclick = () => CI.download(thumb, `${base}-thumbnail.jpg`);
+        document.getElementById("again").onclick = () => { result = null; shell(); rebuild(); };
+        document.getElementById("save").onclick = save;
+        m.textContent = "";
+      } catch (e) { m.className = "form-msg err"; m.textContent = "영상을 만들지 못했습니다: " + e.message; }
+      btn.disabled = false; prog.hidden = true;
+    }
+
+    async function save() {
+      const btn = document.getElementById("save"), m = document.getElementById("msg");
+      if (result.blob.size > 50 * 1048576) { m.className = "form-msg err"; m.textContent = "파일이 50MB를 넘어 저장할 수 없습니다. 길이를 줄여 주세요."; return; }
+      btn.disabled = true; m.className = "form-msg"; m.textContent = "저장 중…";
+      try {
+        const stamp = Date.now(), dir = `${user.id}/videos/${ci.id.slice(0, 8)}-${stamp}`;
+        const st = CK.sb.storage.from("brand-media");
+        const v = await st.upload(`${dir}.${result.ext}`, result.blob, { contentType: result.blob.type });
+        if (v.error) throw v.error;
+        const t = await st.upload(`${dir}.jpg`, result.thumb, { contentType: "image/jpeg" });
+        if (t.error) throw t.error;
+        const { error } = await CK.sb.from("brand_videos").insert({
+          brand_slug: ci.brand_slug, ci_id: ci.id, format: result.format, duration_sec: result.duration,
+          title: document.getElementById("vt").value.trim(), description: document.getElementById("vd").value.trim(), hashtags: document.getElementById("vh").value.trim(),
+          video_url: st.getPublicUrl(`${dir}.${result.ext}`).data.publicUrl, thumbnail_url: st.getPublicUrl(`${dir}.jpg`).data.publicUrl, is_published: false,
+        });
+        if (error) throw error;
+        location.href = "admin.html?tab=videos&saved=1";
+      } catch (e) { m.className = "form-msg err"; m.textContent = "저장하지 못했습니다: " + (e.message || e); btn.disabled = false; }
+    }
+
+    photoPool = await poolFor(ci);
+    photoPool.slice(0, 4).forEach((u) => chosen.add(u));
+    shell(); rebuild();
+  })();
+  </script>
+</body>
+</html>

@@ -15,7 +15,8 @@
     반려동물용품: { primary: "#b9652d", accent: "#f4c26b" },
     기타: { primary: "#2f5bea", accent: "#e4577e" },
   };
-  const S = { sellers: [], subs: [], brands: [], products: [], orders: [], cis: [] };
+  const S = { sellers: [], subs: [], brands: [], products: [], orders: [], cis: [], videos: [] };
+  const START = new URLSearchParams(location.search);
   const pill = (map, s) => `<span class="pill p-${esc(s)}">${esc(map[s] || s)}</span>`;
   const msg = (el, text, ok = true) => { el.className = "form-msg " + (ok ? "ok" : "err"); el.textContent = text; };
   const sellerName = (id) => S.sellers.find((s) => s.user_id === id)?.company || "-";
@@ -34,20 +35,21 @@
   }
 
   async function loadAll() {
-    const [a, b, c, d, e, f] = await Promise.all([
+    const [a, b, c, d, e, f, g] = await Promise.all([
       sb.from("sellers").select("*").order("created_at", { ascending: false }),
       sb.from("brand_submissions").select("*").order("created_at", { ascending: false }),
       sb.from("brands").select("*").order("sort_order").order("created_at", { ascending: false }),
       sb.from("products").select("*").order("sort_order"),
       sb.from("orders").select("*").neq("status", "pending").order("created_at", { ascending: false }).limit(200),
       sb.from("brand_ci").select("id,seller_id,brand_name,selected,status,ai_uses,ai_limit,brand_slug,updated_at").order("updated_at", { ascending: false }),
+      sb.from("brand_videos").select("*").order("sort_order").order("created_at", { ascending: false }),
     ]);
-    S.cis = f.data || [];
+    S.cis = f.data || []; S.videos = g.data || [];
     S.sellers = a.data || []; S.subs = b.data || []; S.brands = c.data || []; S.products = d.data || []; S.orders = e.data || [];
   }
 
   const TABS = [
-    ["home", "요약"], ["sellers", "판매자"], ["subs", "브랜드 신청"], ["ci", "브랜드 CI"], ["brands", "브랜드 페이지"],
+    ["home", "요약"], ["sellers", "판매자"], ["subs", "브랜드 신청"], ["ci", "브랜드 CI"], ["brands", "브랜드 페이지"], ["videos", "영상"],
     ["products", "상품"], ["orders", "주문"], ["settle", "정산"],
   ];
   function show(tab, arg) {
@@ -57,7 +59,7 @@
       <nav class="ptabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}${badge[k] ? ` <span class="cnt">${badge[k]}</span>` : ""}</button>`).join("")}</nav>
       <div id="tab"></div>`;
     root.querySelector(".ptabs").onclick = (e) => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); };
-    ({ home: tHome, sellers: tSellers, subs: tSubs, ci: tCi, brands: tBrands, products: tProducts, orders: tOrders, settle: tSettle })[tab](document.getElementById("tab"), arg);
+    ({ home: tHome, sellers: tSellers, subs: tSubs, ci: tCi, brands: tBrands, videos: tVideos, products: tProducts, orders: tOrders, settle: tSettle })[tab](document.getElementById("tab"), arg);
   }
   async function refresh(tab, arg) { await loadAll(); show(tab, arg); }
 
@@ -209,6 +211,186 @@
         </div>`;
       }).join("") : `<div class="panel empty">아직 브랜드 CI가 없습니다.</div>`}`;
     CI.ensureFonts(S.cis.flatMap((c) => (c.selected?.logo ? CI.fontsInSvg(CI.sanitizeSvg(c.selected.logo.svg)).map((f) => f.family) : [])));
+  }
+
+  /* ---------- 홍보 영상 ---------- */
+  const ytId = (u) => (String(u).match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || (/^[\w-]{11}$/.test(u) ? u : "");
+  const ttId = (u) => (String(u).match(/tiktok\.com\/(?:@[\w.-]+\/video|embed(?:\/v2)?|player\/v1)\/(\d{8,25})/) || [])[1] || "";
+  let SOC = null;
+  async function tVideos(el) {
+    const note = START.get("connected") ? `<div class="state ok">${START.get("connected") === "youtube" ? "유튜브" : "틱톡"} 계정을 연결했습니다.</div>`
+      : START.get("social_error") ? `<div class="state wait">계정 연결 실패: ${esc(START.get("social_error"))}</div>` : START.get("saved") ? `<div class="state ok">영상을 저장했습니다. 링크를 넣거나 자동 업로드한 뒤 ‘사이트에 공개’를 켜세요.</div>` : "";
+    ["connected", "social_error", "saved"].forEach((k) => START.delete(k));
+    const brandName = (slug) => S.brands.find((b) => b.slug === slug)?.name || "";
+    el.innerHTML = `${note}
+      <div class="panel" style="margin-bottom:16px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center">
+        <div><b>홍보 영상</b><p class="muted" style="font-size:.9rem">브랜드 CI로 쇼츠·틱톡 영상을 만들고, 유튜브·틱톡 링크를 연결해 브랜드 런칭 페이지 ‘브랜드 영상’에 보여 줍니다.</p></div>
+        <span class="btns"><a class="btn btn-primary btn-sm" href="video-studio.html">🎬 새 영상 만들기</a><button class="btn btn-ghost btn-sm" id="addlink">+ 링크로만 추가</button></span>
+      </div>
+      <div class="panel" id="soc" style="margin-bottom:16px"><p class="muted">계정 연결 상태 확인 중…</p></div>
+      <div id="vlist">${S.videos.length ? S.videos.map(videoRow).join("") : `<div class="panel empty">아직 영상이 없습니다.</div>`}</div>`;
+    el.querySelector("#addlink").onclick = async () => {
+      const { error } = await sb.from("brand_videos").insert({ title: "새 영상", is_published: false });
+      if (error) return alert(error.message);
+      refresh("videos");
+    };
+    el.querySelectorAll("[data-vsave]").forEach((b) => (b.onclick = () => saveVideo(b.dataset.vsave, b)));
+    el.querySelectorAll("[data-vdel]").forEach((b) => (b.onclick = async () => {
+      if (!confirm("이 영상을 목록에서 삭제할까요? (유튜브·틱톡에 올린 영상은 그대로 남습니다)")) return;
+      await sb.from("brand_videos").delete().eq("id", b.dataset.vdel); refresh("videos");
+    }));
+    el.querySelectorAll("[data-pub]").forEach((b) => (b.onclick = () => publishDialog(b.dataset.pub, b.dataset.v)));
+    el.querySelectorAll("[data-ttst]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await CK.fn("social", { action: "tiktok_status", videoId: b.dataset.ttst }); alert("틱톡 상태: " + r.label); refresh("videos"); } catch (e) { alert(e.message); b.disabled = false; }
+    }));
+    el.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = () => window.open(b.dataset.dl, "_blank")));
+    loadSocial();
+    void brandName;
+  }
+  function videoRow(v) {
+    const thumb = v.thumbnail_url || (v.youtube_id ? `https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg` : "");
+    const yt = v.youtube_id ? `https://youtu.be/${v.youtube_id}` : "";
+    return `<form class="panel form adm-video" data-v="${v.id}" style="margin-bottom:12px;display:grid;grid-template-columns:120px 1fr;gap:16px">
+      <div>${thumb ? `<img src="${esc(thumb)}" alt="" style="width:120px;aspect-ratio:${v.format === "16:9" ? "16/9" : v.format === "1:1" ? "1" : "9/16"};object-fit:cover;border-radius:10px;background:#000" />` : `<div class="logo-prev" style="width:120px;aspect-ratio:9/16"><span class="muted" style="font-size:.8rem">썸네일 없음</span></div>`}
+        ${v.video_url ? `<a class="muted" style="font-size:.8rem" href="${esc(v.video_url)}" target="_blank" rel="noopener"><u>원본 영상</u></a>` : ""}</div>
+      <div class="form" style="gap:10px">
+        <div class="row-2"><label>제목<input name="title" value="${esc(v.title)}" maxlength="100" /></label>
+          <label>브랜드<select name="brand_slug"><option value="">연결 안 함</option>${S.brands.map((b) => `<option value="${esc(b.slug)}" ${b.slug === v.brand_slug ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label></div>
+        <div class="row-2">
+          <label>유튜브 링크 ${v.youtube_status ? `<span class="pill">${esc(v.youtube_status)}</span>` : ""}<input name="youtube" value="${esc(yt)}" placeholder="https://youtube.com/shorts/…" /></label>
+          <label>틱톡 링크 ${v.tiktok_status ? `<span class="pill">${esc(v.tiktok_status)}</span>` : ""}<input name="tiktok" value="${esc(v.tiktok_url || (v.tiktok_id ? "https://www.tiktok.com/@_/video/" + v.tiktok_id : ""))}" placeholder="https://www.tiktok.com/@계정/video/…" /></label>
+        </div>
+        <details><summary class="muted" style="font-size:.88rem">설명 · 해시태그</summary>
+          <label style="margin-top:8px">설명<textarea name="description">${esc(v.description)}</textarea></label><label>해시태그<input name="hashtags" value="${esc(v.hashtags)}" /></label></details>
+        <div class="btns" style="justify-content:space-between">
+          <span class="btns"><label class="check"><input type="checkbox" name="is_published" ${v.is_published ? "checked" : ""} /> 사이트에 공개</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:.88rem">순서<input name="sort_order" type="number" value="${v.sort_order}" style="width:64px" /></label></span>
+          <span class="btns">
+            ${v.video_url ? `<button type="button" class="btn btn-ghost btn-sm" data-pub="youtube" data-v="${v.id}">유튜브 자동 업로드</button><button type="button" class="btn btn-ghost btn-sm" data-pub="tiktok" data-v="${v.id}">틱톡 자동 업로드</button>` : ""}
+            ${v.tiktok_publish_id && !v.tiktok_id ? `<button type="button" class="btn btn-ghost btn-sm" data-ttst="${v.id}">틱톡 상태 확인</button>` : ""}
+            ${v.video_url ? `<button type="button" class="btn btn-ghost btn-sm" data-dl="${esc(v.video_url)}">영상 받기</button>` : ""}
+            <button type="button" class="btn btn-ghost btn-sm" data-vdel="${v.id}">삭제</button>
+            <button type="button" class="btn btn-primary btn-sm" data-vsave="${v.id}">저장</button></span>
+        </div>
+        <p class="form-msg" data-vmsg="${v.id}"></p>
+      </div></form>`;
+  }
+  async function saveVideo(id, btn) {
+    const f = btn.closest("form"), v = Object.fromEntries(new FormData(f)), m = f.querySelector(`[data-vmsg="${id}"]`);
+    const cur = S.videos.find((x) => x.id === id);
+    const yid = v.youtube.trim() ? ytId(v.youtube.trim()) : "";
+    if (v.youtube.trim() && !yid) return msg(m, "유튜브 주소를 확인해 주세요.", false);
+    const patch = { title: v.title.trim(), brand_slug: v.brand_slug || null, description: v.description.trim(), hashtags: v.hashtags.trim(),
+      is_published: !!v.is_published, sort_order: parseInt(v.sort_order) || 0, youtube_id: yid, updated_at: new Date().toISOString() };
+    if (!yid) patch.youtube_status = "";
+    const tt = v.tiktok.trim();
+    btn.disabled = true;
+    try {
+      if (!tt) Object.assign(patch, { tiktok_id: "", tiktok_url: "" });
+      else if (tt !== (cur.tiktok_url || "")) {
+        let meta = { tiktokId: ttId(tt), url: tt.split("?")[0], thumbnail: "" };
+        try { meta = await CK.fn("social", { action: "tiktok_meta", url: tt, videoId: id }); } catch (e) { if (!meta.tiktokId) throw e; }
+        Object.assign(patch, { tiktok_id: meta.tiktokId, tiktok_url: meta.url });
+        if (!cur.thumbnail_url && meta.thumbnail) patch.thumbnail_url = meta.thumbnail;
+      }
+      if (patch.is_published && !patch.youtube_id && !patch.tiktok_id && !cur.video_url) throw new Error("공개하려면 유튜브나 틱톡 링크가 필요합니다.");
+      const { error } = await sb.from("brand_videos").update(patch).eq("id", id);
+      if (error) throw error;
+      await loadAll(); msg(m, "저장했습니다.");
+    } catch (e) { msg(m, e.message, false); }
+    btn.disabled = false;
+  }
+  async function loadSocial() {
+    const box = document.getElementById("soc");
+    try { SOC = await CK.fn("social", { action: "status" }); }
+    catch (e) { box.innerHTML = `<p class="muted" style="font-size:.9rem">자동 업로드 기능이 아직 준비되지 않았습니다 (서버 함수 <code>social</code>). 링크 붙여 넣기로 사용할 수 있어요.</p>`; return; }
+    const row = (p, label) => {
+      const s = SOC[p], cfg = SOC.configured[p];
+      return `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span><b>${label}</b> ${s.connected ? `<span class="pill p-final">연결됨 · ${esc(s.name)}</span>` : cfg ? `<span class="pill">연결 안 됨</span>` : `<span class="pill">설정 필요</span>`}
+          ${!cfg ? `<br /><span class="muted" style="font-size:.82rem">Supabase Secrets에 ${p === "youtube" ? "GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET" : "TIKTOK_CLIENT_KEY · TIKTOK_CLIENT_SECRET"} 등록, 리디렉션 주소: <code>${esc(SOC.callbacks[p])}</code></span>` : ""}</span>
+        ${cfg ? (s.connected ? `<button class="btn btn-ghost btn-sm" data-disc="${p}">연결 해제</button>` : `<button class="btn btn-primary btn-sm" data-conn="${p}">계정 연결</button>`) : ""}</div>`;
+    };
+    box.innerHTML = `<b>자동 업로드 계정</b>${row("youtube", "유튜브")}${row("tiktok", "틱톡")}
+      <p class="muted" style="font-size:.84rem;margin-top:8px">⚠ 유튜브·틱톡 앱 심사를 통과하기 전에는 자동 업로드한 영상이 <b>비공개</b>로만 올라갑니다. 심사 전에는 ‘영상 받기’로 파일을 받아 앱에서 직접 올리고 링크를 붙여 넣으세요.</p>`;
+    box.querySelectorAll("[data-conn]").forEach((b) => (b.onclick = async () => { try { location.href = (await CK.fn("social", { action: "connect", provider: b.dataset.conn })).url; } catch (e) { alert(e.message); } }));
+    box.querySelectorAll("[data-disc]").forEach((b) => (b.onclick = async () => { if (confirm("연결을 해제할까요?")) { await CK.fn("social", { action: "disconnect", provider: b.dataset.disc }); loadSocial(); } }));
+  }
+
+  // 자동 업로드 화면 (틱톡은 틱톡이 요구하는 게시 화면 요소를 모두 갖춤)
+  async function publishDialog(provider, id) {
+    const v = S.videos.find((x) => x.id === id);
+    if (!SOC?.[provider]?.connected) return alert(`${provider === "youtube" ? "유튜브" : "틱톡"} 계정을 먼저 연결해 주세요.`);
+    const dlg = document.createElement("dialog");
+    dlg.className = "panel"; dlg.style.cssText = "max-width:560px;width:92%;border:none;border-radius:18px;padding:22px;margin:auto;max-height:92vh;overflow:auto";
+    const preview = `<video src="${esc(v.video_url)}" controls playsinline style="width:100%;max-height:300px;border-radius:10px;background:#000"></video>`;
+    if (provider === "youtube") {
+      dlg.innerHTML = `<form method="dialog" class="form"><h3>유튜브에 올리기 · ${esc(SOC.youtube.name)}</h3>${preview}
+        <label>제목<input name="title" value="${esc(v.title)}" maxlength="100" required /></label>
+        <label>설명<textarea name="description">${esc(v.description)}</textarea></label>
+        <label>공개 범위<select name="privacy"><option value="private">비공개</option><option value="unlisted">일부 공개 (링크가 있는 사람만)</option><option value="public">공개</option></select></label>
+        <p class="muted" style="font-size:.84rem">앱 심사 전에는 어떤 범위를 골라도 유튜브가 비공개로 잠급니다.</p>
+        <div class="btns" style="justify-content:flex-end"><button value="cancel" class="btn btn-ghost btn-sm">취소</button><button type="button" id="go" class="btn btn-primary btn-sm">업로드</button></div><p class="form-msg" id="dm"></p></form>`;
+    } else {
+      dlg.innerHTML = `<p class="muted">틱톡 계정 정보 확인 중…</p>`;
+    }
+    document.body.appendChild(dlg); dlg.showModal();
+    dlg.addEventListener("close", () => dlg.remove());
+    let creator = null;
+    if (provider === "tiktok") {
+      try { creator = await CK.fn("social", { action: "tiktok_creator" }); }
+      catch (e) { dlg.innerHTML = `<p class="form-msg err">${esc(e.message)}</p><p class="muted">잠시 후 다시 시도해 주세요.</p><form method="dialog"><button class="btn btn-ghost btn-sm">닫기</button></form>`; return; }
+      if (creator.max_video_post_duration_sec && v.duration_sec > creator.max_video_post_duration_sec) {
+        dlg.innerHTML = `<p class="form-msg err">이 계정은 ${creator.max_video_post_duration_sec}초 이하 영상만 올릴 수 있습니다.</p><form method="dialog"><button class="btn btn-ghost btn-sm">닫기</button></form>`; return;
+      }
+      const PL = { PUBLIC_TO_EVERYONE: "모두 공개", MUTUAL_FOLLOW_FRIENDS: "서로 팔로우한 친구", FOLLOWER_OF_CREATOR: "팔로워", SELF_ONLY: "나만 보기" };
+      const tog = (n, l, dis) => `<label class="check" ${dis ? 'style="opacity:.45" title="틱톡 계정 설정에서 꺼져 있습니다"' : ""}><input type="checkbox" name="${n}" ${dis ? "disabled" : ""} /> ${l}</label>`;
+      dlg.innerHTML = `<form method="dialog" class="form" id="ttf"><h3>틱톡에 올리기</h3>
+        <p>올릴 계정: <b>${esc(creator.creator_nickname || creator.creator_username)}</b>${creator.creator_username ? ` <span class="muted">@${esc(creator.creator_username)}</span>` : ""}</p>${preview}
+        <label>캡션 (제목 · 해시태그)<textarea name="title" maxlength="2200">${esc(`${v.title}
+${v.hashtags}`)}</textarea></label>
+        <label>공개 범위<select name="privacy" required><option value="" selected disabled>선택해 주세요</option>${(creator.privacy_level_options || []).map((o) => `<option value="${o}">${PL[o] || o}</option>`).join("")}</select></label>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">${tog("allowComment", "댓글 허용", creator.comment_disabled)}${tog("allowDuet", "듀엣 허용", creator.duet_disabled)}${tog("allowStitch", "이어찍기 허용", creator.stitch_disabled)}</div>
+        <div class="panel" style="padding:12px;background:var(--bg-soft)">
+          <label class="check"><input type="checkbox" name="commercial" /> 상업 콘텐츠 표시 <span class="muted" style="font-size:.82rem">(브랜드·제품 홍보 영상이면 켜 주세요)</span></label>
+          <div id="cm" hidden style="margin:8px 0 0 22px;display:grid;gap:6px">
+            <label class="check"><input type="checkbox" name="yourBrand" /> 내 브랜드 <span class="muted" style="font-size:.82rem">— 본인 또는 본인 사업을 홍보</span></label>
+            <label class="check"><input type="checkbox" name="brandContent" /> 브랜디드 콘텐츠 <span class="muted" style="font-size:.82rem">— 다른 브랜드와의 유료 협업 (‘유료 파트너십’ 표시)</span></label>
+            <p class="muted" id="cmhint" style="font-size:.82rem"></p>
+          </div>
+        </div>
+        <p class="muted" id="consent" style="font-size:.84rem"></p>
+        <p class="muted" style="font-size:.82rem">올린 뒤 틱톡에서 처리되어 프로필에 보이기까지 몇 분 걸릴 수 있습니다.</p>
+        <div class="btns" style="justify-content:flex-end"><button value="cancel" class="btn btn-ghost btn-sm">취소</button><button type="button" id="go" class="btn btn-primary btn-sm" disabled>틱톡에 게시</button></div><p class="form-msg" id="dm"></p></form>`;
+      const f = dlg.querySelector("#ttf"), go = dlg.querySelector("#go");
+      const upd = () => {
+        const d = Object.fromEntries(new FormData(f));
+        const com = !!d.commercial, yb = !!d.yourBrand, bc = !!d.brandContent;
+        dlg.querySelector("#cm").hidden = !com;
+        const priv = f.querySelector('[name=privacy] option[value="SELF_ONLY"]');
+        if (priv) { priv.disabled = com && bc; if (com && bc && f.privacy.value === "SELF_ONLY") f.privacy.value = ""; }
+        dlg.querySelector("#cmhint").textContent = com && !yb && !bc ? "상업 콘텐츠를 켰다면 둘 중 하나 이상 선택해야 게시할 수 있습니다." : com && bc ? "브랜디드 콘텐츠는 ‘나만 보기’로 올릴 수 없어 해당 항목을 막았습니다." : "";
+        dlg.querySelector("#consent").innerHTML = com && bc
+          ? `게시하면 틱톡의 <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener"><u>브랜디드 콘텐츠 정책</u></a> 및 <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener"><u>음악 사용 확인</u></a>에 동의하게 됩니다.`
+          : `게시하면 틱톡의 <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener"><u>음악 사용 확인</u></a>에 동의하게 됩니다.`;
+        const ok = !!f.privacy.value && (!com || yb || bc);
+        go.disabled = !ok; go.title = ok ? "" : !f.privacy.value ? "공개 범위를 선택해 주세요." : "상업 콘텐츠 종류를 선택해 주세요.";
+      };
+      f.addEventListener("change", upd); upd();
+    }
+    dlg.querySelector("#go").onclick = async () => {
+      const f = dlg.querySelector("form"), d = Object.fromEntries(new FormData(f)), m = dlg.querySelector("#dm"), go = dlg.querySelector("#go");
+      go.disabled = true; m.className = "form-msg"; m.textContent = "업로드 중… (창을 닫지 마세요)";
+      const options = provider === "youtube" ? { title: d.title, description: d.description, privacy: d.privacy }
+        : { title: d.title, privacy: d.privacy, allowComment: !!d.allowComment, allowDuet: !!d.allowDuet, allowStitch: !!d.allowStitch, yourBrand: !!(d.commercial && d.yourBrand), brandContent: !!(d.commercial && d.brandContent) };
+      try {
+        const r = await CK.fn("social", { action: "publish", provider, videoId: id, options });
+        m.className = "form-msg ok";
+        m.textContent = provider === "youtube" ? `업로드 완료 (상태: ${r.privacy}). 유튜브 스튜디오에서 확인하세요.` : "틱톡에 보냈습니다. 몇 분 뒤 ‘틱톡 상태 확인’을 눌러 주세요.";
+        setTimeout(() => { dlg.close(); refresh("videos"); }, 1800);
+      } catch (e) { m.className = "form-msg err"; m.textContent = e.message; go.disabled = false; }
+    };
   }
 
   /* ---------- 브랜드 페이지 ---------- */
